@@ -23,6 +23,37 @@ import Footer from "./Footer.jsx";
 import VideoStage from "./VideoStage.jsx";
 import Sidebar from "./Sidebar.jsx";
 import ScreenShareModule from "./ScreenShareModule.jsx";
+import { AdjustViewModal } from "./AdjustViewModal.jsx";
+
+// Pre-configured simulated participants for testing layout scaling and responsiveness
+const BOT_NAMES = [
+    "Sarah Jenkins", "Alex Rivera", "David Chen", "Priya Sharma",
+    "Michael Scott", "Elena Rostova", "Marcus Vance", "Aisha Khan",
+    "Lucas Silva", "Chloe Bennett", "Emma Watson", "Liam O'Connor",
+    "Sophia Martinez", "Noah Kim", "Olivia Taylor", "Ethan Davis",
+    "Ava Wilson", "Mason Anderson", "Isabella Thomas", "William Jackson",
+    "Mia White", "James Harris", "Charlotte Martin", "Benjamin Thompson",
+    "Amelia Garcia", "Elijah Martinez", "Harper Robinson", "Oliver Clark",
+    "Evelyn Rodriguez", "Daniel Lewis", "Abigail Lee", "Matthew Walker",
+    "Emily Hall", "Henry Allen", "Elizabeth Young", "Alexander Hernandez",
+    "Mia King", "Samuel Wright", "Avery Lopez", "Sebastian Hill",
+    "Ella Scott", "Jack Green", "Scarlett Adams", "Owen Baker",
+    "Victoria Gonzalez", "Gabriel Nelson", "Grace Carter", "Carter Mitchell",
+    "Zoey Perez", "Luke Roberts", "Hannah Evans", "Julian Phillips",
+];
+
+const getSimulatedBotRoster = (count) => {
+    return Array.from({ length: Math.max(0, count) }, (_, idx) => {
+        const name = BOT_NAMES[idx] || `Attendee ${idx + 1}`;
+        return {
+            user_id: `bot-${idx + 1}`,
+            name,
+            mic_on: idx % 3 === 0,
+            video_on: false,
+            role: "participant",
+        };
+    });
+};
 
 const Meeting = () => {
     const [showHandRaise, setShowHandRaise] = useState(false);
@@ -261,6 +292,201 @@ const Meeting = () => {
     const [roomPeers, setRoomPeers] = useState({});
     const [remoteStreams, setRemoteStreams] = useState([]);
     const [liveParticipants, setLiveParticipants] = useState([]);
+    // Simulated bots state (commented out for production / non-test runs)
+    // const [simulatedBots, setSimulatedBots] = useState(() => getSimulatedBotRoster(3));
+    const [simulatedBots, setSimulatedBots] = useState([]);
+
+    // Pinning state (pin to self desk or pin for everyone)
+    const [pinnedId, setPinnedId] = useState(null);
+    const [pinnedScope, setPinnedScope] = useState("self"); // "self" | "everyone"
+
+    // Adjust View (Google Meet style layout modal)
+    const [isAdjustViewOpen, setIsAdjustViewOpen] = useState(false);
+    const [layoutMode, setLayoutMode] = useState("auto"); // "auto" | "tiled" | "spotlight" | "sidebar"
+    const [maxTiles, setMaxTiles] = useState(8); // Default 8 tiles (2 rows x 4 cols) for laptop screens
+    const [hideNonVideo, setHideNonVideo] = useState(false);
+
+    const isAdmin = userRole === "host" || userRole === "admin" || userRole === "creator" || Boolean(searchParams.get("role")?.match(/host|admin|creator/i));
+
+    const handlePinParticipant = (targetId, scope = "self") => {
+        setPinnedId(targetId);
+        setPinnedScope(scope);
+        if (scope === "everyone") {
+            if (participantWsRef.current && participantWsRef.current.readyState === WebSocket.OPEN) {
+                participantWsRef.current.send(
+                    JSON.stringify({
+                        type: "pin_update",
+                        pinned_id: targetId,
+                        scope: "everyone",
+                        meeting_id: meetingId,
+                    })
+                );
+            }
+            toast.success("Pinned for everyone in meeting");
+        } else {
+            toast.success("Pinned to your desk");
+        }
+    };
+
+    const handleUnpin = () => {
+        const wasEveryone = pinnedScope === "everyone";
+        setPinnedId(null);
+        setPinnedScope("self");
+        if (wasEveryone && isAdmin) {
+            if (participantWsRef.current && participantWsRef.current.readyState === WebSocket.OPEN) {
+                participantWsRef.current.send(
+                    JSON.stringify({
+                        type: "pin_update",
+                        pinned_id: null,
+                        scope: "everyone",
+                        meeting_id: meetingId,
+                    })
+                );
+            }
+        }
+        toast.success("Unpinned");
+    };
+
+    const handleMuteParticipant = (targetUserId, targetName) => {
+        if (typeof targetUserId === "string" && targetUserId.startsWith("bot-")) {
+            setSimulatedBots((prev) =>
+                prev.map((b) => (b.user_id === targetUserId ? { ...b, mic_on: false } : b))
+            );
+            toast.success(`Muted ${targetName || "bot"}`);
+            return;
+        }
+
+        setRemoteMicStates((prev) => ({ ...prev, [targetUserId]: false }));
+
+        if (participantWsRef.current && participantWsRef.current.readyState === WebSocket.OPEN) {
+            participantWsRef.current.send(
+                JSON.stringify({
+                    type: "moderation",
+                    action: "mute",
+                    target_identity: targetUserId,
+                    meeting_id: meetingId,
+                })
+            );
+        }
+
+        try {
+            microserviceApi.post(`/api/meetings/moderate/`, {
+                meeting_id: meetingId,
+                action: "mute",
+                target_identity: targetUserId,
+            }).catch(() => {});
+        } catch (e) {}
+
+        toast.success(`Muted ${targetName || "participant"}`);
+    };
+
+    const handleMuteAll = () => {
+        setSimulatedBots((prev) => prev.map((b) => ({ ...b, mic_on: false })));
+        setRemoteMicStates((prev) => {
+            const next = { ...prev };
+            (allLiveParticipants || []).forEach((p) => {
+                if (p.user_id !== userId) next[p.user_id] = false;
+            });
+            return next;
+        });
+
+        if (participantWsRef.current && participantWsRef.current.readyState === WebSocket.OPEN) {
+            participantWsRef.current.send(
+                JSON.stringify({
+                    type: "moderation",
+                    action: "mute_all",
+                    meeting_id: meetingId,
+                })
+            );
+        }
+        toast.success("Muted all participants");
+    };
+
+    const broadcastBotCount = (targetCount) => {
+        try {
+            localStorage.setItem(`huddle_simulated_bots_${meetingId}`, String(targetCount));
+        } catch (e) {}
+
+        if (participantWsRef.current && participantWsRef.current.readyState === WebSocket.OPEN) {
+            participantWsRef.current.send(
+                JSON.stringify({
+                    type: "bot_sync",
+                    bot_count: targetCount,
+                    meeting_id: meetingId,
+                })
+            );
+        }
+    };
+
+    const handleAddSimulatedBot = (countToAdd = 1) => {
+        const currentCount = simulatedBots.length;
+        const targetCount = currentCount + countToAdd;
+        setSimulatedBots(getSimulatedBotRoster(targetCount));
+        broadcastBotCount(targetCount);
+        toast.success(`Simulation: ${targetCount} bot participant${targetCount > 1 ? "s" : ""} in meeting`, {
+            id: "simulation-bot-toast",
+        });
+    };
+
+    const handleSetSimulatedBotCount = (total) => {
+        const target = Math.max(0, total);
+        setSimulatedBots(getSimulatedBotRoster(target));
+        broadcastBotCount(target);
+        if (target === 0) {
+            toast.success("Simulation bots cleared", { id: "simulation-bot-toast" });
+        } else {
+            toast.success(`Simulation: ${target} bot participant${target > 1 ? "s" : ""} in meeting`, {
+                id: "simulation-bot-toast",
+            });
+        }
+    };
+
+    const handleClearSimulatedBots = () => {
+        setSimulatedBots([]);
+        broadcastBotCount(0);
+        toast.success("Simulation bots cleared", { id: "simulation-bot-toast" });
+    };
+
+    // Cross-tab bot synchronization on same machine
+    useEffect(() => {
+        const handleStorageChange = (e) => {
+            if (e.key === `huddle_simulated_bots_${meetingId}`) {
+                const count = parseInt(e.newValue || "0", 10);
+                setSimulatedBots(getSimulatedBotRoster(count));
+            }
+        };
+        window.addEventListener("storage", handleStorageChange);
+        return () => window.removeEventListener("storage", handleStorageChange);
+    }, [meetingId]);
+
+    // Cycle simulated active speakers so the blue speaking ring is visible
+    useEffect(() => {
+        if (simulatedBots.length === 0) return;
+        const interval = setInterval(() => {
+            const speakingCandidates = simulatedBots.filter((b) => b.mic_on);
+            if (speakingCandidates.length === 0) return;
+            // 75% chance someone speaks, 25% chance pause
+            if (Math.random() < 0.75) {
+                const randomBot = speakingCandidates[Math.floor(Math.random() * speakingCandidates.length)];
+                setActiveSpeakers([randomBot.user_id]);
+            } else {
+                setActiveSpeakers([]);
+            }
+        }, 3200);
+
+        return () => clearInterval(interval);
+    }, [simulatedBots]);
+
+    const allLiveParticipants = useMemo(() => {
+        const map = new Map();
+        (liveParticipants || []).forEach((p) => map.set(p.user_id, p));
+        simulatedBots.forEach((b) => {
+            if (!map.has(b.user_id)) {
+                map.set(b.user_id, b);
+            }
+        });
+        return Array.from(map.values());
+    }, [liveParticipants, simulatedBots]);
 
 
 
@@ -611,6 +837,17 @@ const Meeting = () => {
                     name: participantName,
                     user_id: userId
                 }));
+
+                try {
+                    const storedBots = localStorage.getItem(`huddle_simulated_bots_${meetingId}`);
+                    if (storedBots !== null) {
+                        socket.send(JSON.stringify({
+                            type: "bot_sync",
+                            bot_count: parseInt(storedBots, 10),
+                            meeting_id: meetingId
+                        }));
+                    }
+                } catch (e) {}
             };
 
             socket.onmessage = (event) => {
@@ -618,6 +855,42 @@ const Meeting = () => {
                 try {
                     const msg = JSON.parse(event.data);
                     const data = msg;
+
+                    if (data.type === "bot_sync" && data.bot_count !== undefined) {
+                        const count = parseInt(data.bot_count, 10);
+                        setSimulatedBots(getSimulatedBotRoster(count));
+                        try {
+                            localStorage.setItem(`huddle_simulated_bots_${meetingId}`, String(count));
+                        } catch (e) {}
+                        return;
+                    }
+
+                    if (data.type === "pin_update") {
+                        if (data.scope === "everyone") {
+                            setPinnedId(data.pinned_id);
+                            setPinnedScope("everyone");
+                            if (data.pinned_id) {
+                                toast("Host pinned a participant for everyone");
+                            }
+                        }
+                        return;
+                    }
+
+                    if (data.event === "moderation" || data.type === "moderation") {
+                        if (data.action === "mute" && data.target_identity === userId) {
+                            toast.error("You have been muted by the host.");
+                            if (isMicOn) {
+                                toggleMic();
+                            }
+                            return;
+                        } else if (data.action === "mute_all" && data.target_identity !== userId) {
+                            toast.error("All participants have been muted by the host.");
+                            if (isMicOn) {
+                                toggleMic();
+                            }
+                            return;
+                        }
+                    }
 
                     if (data.event === "moderation") {
                         if (data.action === "kick" && data.target_identity === userId) {
@@ -705,21 +978,27 @@ const Meeting = () => {
                     }
 
                     if (msg.type === "presence_event") {
+                        if (msg.user_id === userId) return; // Ignore own presence events
                         const presenceName = msg.name || "Someone";
                         const isJoin = msg.event === "joined";
-                        const notifId = `presence-${msg.user_id}-${Date.now()}`;
-                        setHandRaiseNotifications((prev) => [
-                            ...prev,
-                            {
-                                id: notifId,
-                                uid: `presence-${msg.user_id}`,
-                                name: presenceName,
-                                isPresence: true,
-                                presenceType: isJoin ? "joined" : "left",
-                            }
-                        ]);
+                        const presenceUid = `presence-${msg.user_id}-${msg.event}`;
+                        
+                        setHandRaiseNotifications((prev) => {
+                            // Check if a badge for this user & event is already active to prevent duplicates
+                            if (prev.some((n) => n.uid === presenceUid)) return prev;
+                            return [
+                                ...prev.filter((n) => !n.uid?.startsWith(`presence-${msg.user_id}`)),
+                                {
+                                    id: presenceUid,
+                                    uid: presenceUid,
+                                    name: presenceName,
+                                    isPresence: true,
+                                    presenceType: isJoin ? "joined" : "left",
+                                },
+                            ];
+                        });
                         setTimeout(() => {
-                            setHandRaiseNotifications((prev) => prev.filter((n) => n.id !== notifId));
+                            setHandRaiseNotifications((prev) => prev.filter((n) => n.id !== presenceUid));
                         }, 4000);
                         return;
                     }
@@ -974,6 +1253,11 @@ const Meeting = () => {
     };
 
     const handleKickParticipant = async (targetUserId, targetName) => {
+        if (typeof targetUserId === "string" && targetUserId.startsWith("bot-")) {
+            setSimulatedBots((prev) => prev.filter((b) => b.user_id !== targetUserId));
+            toast.success(`Removed simulated participant: ${targetName || targetUserId}`);
+            return;
+        }
         try {
             await microserviceApi.post(`/api/meetings/moderate/`, {
                 meeting_id: meetingId,
@@ -1218,11 +1502,12 @@ const Meeting = () => {
                 setShowHandRaise={setShowHandRaise}
                 setShowMenuPage={setShowMenuPage}
                 handRaiseCount={liveHandRaiseCount}
-                activeParticipantsCount={liveParticipants.length}
+                activeParticipantsCount={allLiveParticipants.length || 1}
                 localConnectionQuality={localConnectionQuality}
+                onOpenAdjustView={() => setIsAdjustViewOpen(true)}
             />
 
-            <main className="flex-1 flex min-h-0 overflow-hidden relative bg-[#f8fafc]">
+            <main className="flex-1 flex min-h-0 overflow-hidden relative bg-[#f5f5f7]">
                 
 
 
@@ -1246,7 +1531,6 @@ const Meeting = () => {
                     setShowParticipantsGrid={setShowParticipantsGrid}
                     showHandRaise={showHandRaise}
                     showParticipants={showParticipants}
-                    showMenuPage={showMenuPage}
                     setShowParticipants={setShowParticipants}
                     setShowHandRaise={setShowHandRaise}
                     setShowMenuPage={setShowMenuPage}
@@ -1261,9 +1545,47 @@ const Meeting = () => {
                     handRaiseCount={liveHandRaiseCount}
                     handRaisedUsers={handRaisedUsers}
                     activeSpeakers={activeSpeakers}
-                    liveParticipants={liveParticipants}
+                    liveParticipants={allLiveParticipants}
                     userId={userId}
                     activeReactions={activeReactions}
+                    simulatedBots={simulatedBots}
+                    onAddSimulatedBot={handleAddSimulatedBot}
+                    onSetSimulatedBotCount={handleSetSimulatedBotCount}
+                    onClearSimulatedBots={handleClearSimulatedBots}
+                    pinnedId={pinnedId}
+                    pinnedScope={pinnedScope}
+                    onPinParticipant={handlePinParticipant}
+                    onUnpin={handleUnpin}
+                    isAdmin={isAdmin}
+                    onMuteParticipant={handleMuteParticipant}
+                    layoutMode={layoutMode}
+                    maxTiles={maxTiles}
+                    hideNonVideo={hideNonVideo}
+                />
+
+                <ScreenShareModule
+                    userId={userId}
+                    displayName={displayName}
+                    isMicOn={isMicOn}
+                    isVideoOn={isVideoOn}
+                    localVideoRef={localVideoRef}
+                    isLocalScreenSharing={isLocalScreenSharing}
+                    isAnotherUserSharing={isAnotherUserSharing}
+                    screenSharer={screenSharer}
+                    screenStream={screenStream}
+                    stopSharing={stopSharing}
+                    liveParticipants={allLiveParticipants}
+                    simulatedBots={simulatedBots}
+                    remoteStreams={remoteStreams}
+                    remoteMicStates={remoteMicStates}
+                    remoteVideoStates={remoteVideoStates}
+                    roomPeers={roomPeers}
+                    activeSpeakers={activeSpeakers}
+                    isAdmin={isAdmin}
+                    onMuteParticipant={handleMuteParticipant}
+                    pinnedId={pinnedId}
+                    onPinParticipant={handlePinParticipant}
+                    onUnpin={handleUnpin}
                 />
 
                 <Sidebar
@@ -1278,7 +1600,7 @@ const Meeting = () => {
                     showAddParticipant={showAddParticipant}
                     setShowAddParticipant={setShowAddParticipant}
                     handRaiseMembers={handRaiseMembers}
-                    liveParticipants={liveParticipants}
+                    liveParticipants={allLiveParticipants}
                     setShowParticipantsDirect={setShowParticipantsGrid}
                     meetingId={meetingId}
                     userId={userId}
@@ -1286,18 +1608,12 @@ const Meeting = () => {
                     activeMenu={activeMenu}
                     setActiveMenu={setActiveMenu}
                     onNewChatMessage={handleNewChatMessage}
-                />
-
-                <ScreenShareModule
-                    userId={userId}
-                    displayName={displayName}
-                    isMicOn={isMicOn}
-                    isLocalScreenSharing={isLocalScreenSharing}
-                    isAnotherUserSharing={isAnotherUserSharing}
-                    screenSharer={screenSharer}
-                    screenStream={screenStream}
-                    stopSharing={stopSharing}
-                    liveParticipants={liveParticipants}
+                    isAdmin={isAdmin}
+                    onMuteParticipant={handleMuteParticipant}
+                    onMuteAll={handleMuteAll}
+                    pinnedId={pinnedId}
+                    onPinParticipant={handlePinParticipant}
+                    onUnpin={handleUnpin}
                 />
 
                 {/* EMOJI RAIN OVERLAY */}
@@ -1330,6 +1646,7 @@ const Meeting = () => {
                 toggleHandRaise={toggleHandRaise}
                 showMenuPage={showMenuPage}
                 setShowMenuPage={setShowMenuPage}
+                showParticipants={showParticipants}
                 setShowParticipants={setShowParticipants}
                 setShowHandRaise={setShowHandRaise}
                 isLocalScreenSharing={isLocalScreenSharing}
@@ -1341,7 +1658,7 @@ const Meeting = () => {
                 handleKickParticipant={handleKickParticipant}
                 handleEndMeeting={handleEndMeeting}
                 handleLeave={handleLeave}
-                liveParticipants={liveParticipants}
+                liveParticipants={allLiveParticipants}
                 switchAudioDevice={switchAudioDevice}
                 switchVideoDevice={switchVideoDevice}
                 activeMenu={activeMenu}
@@ -1350,7 +1667,17 @@ const Meeting = () => {
                 onReaction={handleReaction}
             />
 
-
+            {/* 🪟 ADJUST VIEW (LAYOUT & TILES MODAL) */}
+            <AdjustViewModal
+                isOpen={isAdjustViewOpen}
+                onClose={() => setIsAdjustViewOpen(false)}
+                layoutMode={layoutMode}
+                setLayoutMode={setLayoutMode}
+                maxTiles={maxTiles}
+                setMaxTiles={setMaxTiles}
+                hideNonVideo={hideNonVideo}
+                setHideNonVideo={setHideNonVideo}
+            />
         </div>
     );
 };

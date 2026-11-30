@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
     Search,
     X,
@@ -8,6 +8,8 @@ import {
     Loader2,
     UserPlus,
     Save,
+    MicOff,
+    Pin,
 } from "lucide-react";
 import { microserviceApi } from "../../services/api";
 import toast from "react-hot-toast";
@@ -44,10 +46,17 @@ const Sidebar = ({
     activeMenu,
     setActiveMenu,
     onNewChatMessage,
+    isAdmin = false,
+    onMuteParticipant,
+    onMuteAll,
+    pinnedId,
+    onPinParticipant,
+    onUnpin,
 }) => {
     const [message, setMessage] = useState("");
     const [transcriptionEnabled, setTranscriptionEnabled] = useState(true);
     const [chatMessages, setChatMessages] = useState([]);
+    const [searchQuery, setSearchQuery] = useState("");
     const [showAll, setShowAll] = useState(false);
     const chatBottomRef = useRef(null);
 
@@ -161,23 +170,48 @@ const Sidebar = ({
     const displayParticipants = React.useMemo(() => {
         if (liveParticipants && liveParticipants.length > 0) {
             const list = [];
-            list.push(`${participantName || "You"} (You)`);
+            list.push({
+                id: userId,
+                name: `${participantName || "You"} (You)`,
+                isSelf: true,
+                rawName: participantName || "You",
+            });
             liveParticipants.forEach((p) => {
                 if (p.user_id !== userId) {
                     const cleanName = p.name
                         ? p.name.replace(/_[a-zA-Z0-9]{5}$/, "")
                         : "Remote User";
-                    list.push(cleanName);
+                    list.push({
+                        id: p.user_id,
+                        name: cleanName,
+                        isSelf: false,
+                        rawName: cleanName,
+                        micOn: p.mic_on,
+                    });
                 }
             });
             return list;
         }
-        return participantMembers || [];
+        return (participantMembers || []).map((m, i) => ({
+            id: `member-${i}`,
+            name: typeof m === "string" ? m : m.name,
+            isSelf: false,
+            rawName: typeof m === "string" ? m : m.name,
+        }));
     }, [liveParticipants, participantMembers, participantName, userId]);
 
+    const filteredParticipants = useMemo(() => {
+        if (!searchQuery.trim()) return displayParticipants;
+        const q = searchQuery.toLowerCase().trim();
+        return displayParticipants.filter((p) => {
+            const name = typeof p === "string" ? p : p.name || "";
+            return name.toLowerCase().includes(q);
+        });
+    }, [displayParticipants, searchQuery]);
+
     const visibleParticipants = showAll
-        ? displayParticipants
-        : displayParticipants.slice(0, 8);
+        ? filteredParticipants
+        : filteredParticipants.slice(0, 10);
     const chatSocketRef = useRef(null);
 
     // Fetch chat history
@@ -335,21 +369,35 @@ const Sidebar = ({
         <>
             {/* PARTICIPANTS & HAND RAISE PANEL */}
             {(showHandRaise || showParticipants) && !showMenuPage && (
-                <div className="absolute sm:relative inset-0 sm:inset-auto z-50 sm:z-auto w-full sm:w-[20%] sm:min-w-[300px] bg-white rounded-[24px] sm:rounded-[24px] border border-slate-200/80 p-4 flex flex-col h-full shadow-[0_4px_20px_rgba(0,0,0,0.02)] animate-slide-in-right">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-[17px] font-bold text-slate-800 flex items-center gap-2">
+                <>
+                    {/* Mobile Backdrop */}
+                    <div
+                        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
+                        onClick={() => {
+                            setShowHandRaise(false);
+                            setShowParticipants(false);
+                        }}
+                    />
+                    <div className="fixed md:relative inset-y-0 right-0 z-[60] w-full max-w-sm md:max-w-none md:w-80 lg:w-88 xl:w-96 bg-white border-l border-[#e0e0e0] p-4 flex flex-col h-full shadow-2xl md:shadow-none animate-slide-in-right">
+                    <div className="flex items-center justify-between mb-3.5 pb-2 border-b border-[#e0e0e0]">
+                        <h2 className="text-[17px] font-semibold text-[#1d1d1f] tracking-[-0.37px] flex items-center gap-2">
                             {showHandRaise ? (
                                 <>
                                     <span>✋</span>
-                                    Hand Raise
+                                    <span>Hand Raise</span>
                                     {handRaiseMembers.length > 0 && (
-                                        <span className="ml-1 bg-blue-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
+                                        <span className="ml-1 bg-[#0066cc] text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">
                                             {handRaiseMembers.length}
                                         </span>
                                     )}
                                 </>
                             ) : (
-                                "Participants"
+                                <>
+                                    <span>Participants</span>
+                                    <span className="ml-1 bg-[#0066cc]/10 text-[#0066cc] text-[12px] font-semibold px-2 py-0.5 rounded-full">
+                                        {displayParticipants.length}
+                                    </span>
+                                </>
                             )}
                         </h2>
                         <button
@@ -357,104 +405,194 @@ const Sidebar = ({
                                 setShowHandRaise(false);
                                 setShowParticipants(false);
                             }}
-                            className="w-6 h-6 border border-slate-350 hover:border-slate-500 rounded flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                            className="w-7 h-7 rounded-full border border-[#e0e0e0] hover:bg-[#f5f5f7] flex items-center justify-center text-[#1d1d1f] transition-all active:scale-95 cursor-pointer text-sm"
                         >
-                            ×
+                            <X size={14} />
                         </button>
                     </div>
 
-                    <div className="relative mb-4">
+                    {/* SEARCH INPUT */}
+                    <div className="relative mb-3">
                         <Search
-                            size={15}
-                            className="absolute left-3 top-3 text-slate-400"
+                            size={14}
+                            className="absolute left-3.5 top-3 text-[#7a7a7a]"
                         />
                         <input
                             type="text"
-                            placeholder="search"
-                            className="w-full border border-slate-200 focus:border-blue-400 focus:ring-4 focus:ring-blue-100/50 rounded-xl py-2 pl-9 pr-3 text-sm outline-none"
+                            placeholder="Search participants..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="w-full bg-[#f5f5f7] border border-[#e0e0e0] focus:border-[#0066cc] focus:bg-white rounded-full py-2 pl-9 pr-4 text-xs text-[#1d1d1f] outline-none transition-all tracking-[-0.12px]"
                         />
+                        {searchQuery && (
+                            <button
+                                onClick={() => setSearchQuery("")}
+                                className="absolute right-3 top-2.5 text-[#7a7a7a] hover:text-[#1d1d1f]"
+                            >
+                                <X size={13} />
+                            </button>
+                        )}
                     </div>
 
-                    <div className="space-y-3 overflow-y-auto flex-1">
+                    {/* ADMIN MUTE ALL BUTTON */}
+                    {isAdmin && !showHandRaise && (
+                        <div className="mb-3">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (window.confirm("Mute all participants in the meeting?")) {
+                                        onMuteAll?.();
+                                    }
+                                }}
+                                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-full bg-[#ff3b30]/10 hover:bg-[#ff3b30]/15 text-[#ff3b30] font-medium text-xs tracking-[-0.22px] border border-[#ff3b30]/20 active:scale-95 transition-all cursor-pointer shadow-xs"
+                            >
+                                <MicOff size={13} />
+                                <span>Mute All Participants</span>
+                            </button>
+                        </div>
+                    )}
+
+                    <div className="space-y-2 overflow-y-auto flex-1 pr-0.5">
                         {showHandRaise && handRaiseMembers.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center h-full py-10 gap-3 text-slate-400">
+                            <div className="flex flex-col items-center justify-center h-full py-10 gap-3 text-[#7a7a7a]">
                                 <span className="text-4xl opacity-40">✋</span>
-                                <p className="text-sm font-medium">
+                                <p className="text-sm font-medium tracking-[-0.22px]">
                                     No hands raised yet
                                 </p>
+                            </div>
+                        ) : visibleParticipants.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-10 text-center text-[#7a7a7a]">
+                                <p className="text-xs">No participants found</p>
                             </div>
                         ) : (
                             (showHandRaise
                                 ? handRaiseMembers
                                 : visibleParticipants
-                            ).map((member, index) => (
-                                <div
-                                    key={index}
-                                    className="border border-slate-100 rounded-xl px-3 py-2 flex items-center gap-3 hover:bg-slate-50 cursor-pointer"
-                                >
-                                    {showHandRaise ? (
-                                        <div className="w-10 h-10 rounded-[12px] bg-[#ACBFFF] flex items-center justify-center shadow-md shrink-0 relative">
-                                            <span className="text-[16px] text-[#394C84]">
-                                                👤
-                                            </span>
-                                            <span className="absolute -top-1 -right-1 text-[12px]">
-                                                ✋
-                                            </span>
+                            ).map((member, index) => {
+                                const memberName = typeof member === "string" ? member : member.name || "User";
+                                const memberId = typeof member === "string" ? `idx-${index}` : member.id;
+                                const isSelf = typeof member === "object" ? member.isSelf : member.includes("(You)");
+                                const isMemberPinned = pinnedId === memberId;
+                                const initial = memberName.replace(" (You)", "").trim().charAt(0).toUpperCase() || "U";
+
+                                return (
+                                    <div
+                                        key={memberId || index}
+                                        className="border border-[#e0e0e0] hover:border-[#cccccc] rounded-[14px] px-3 py-2 flex items-center justify-between gap-2.5 bg-white transition-all group"
+                                    >
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            {showHandRaise ? (
+                                                <div className="w-8 h-8 rounded-full bg-[#0066cc]/10 text-[#0066cc] flex items-center justify-center shrink-0 relative">
+                                                    <span className="text-xs">👤</span>
+                                                    <span className="absolute -top-1 -right-1 text-[10px]">✋</span>
+                                                </div>
+                                            ) : (
+                                                <div className="w-8 h-8 rounded-full bg-[#f5f5f7] border border-[#e0e0e0] flex items-center justify-center text-xs font-semibold text-[#1d1d1f] shrink-0">
+                                                    {initial}
+                                                </div>
+                                            )}
+                                            <div className="min-w-0">
+                                                <span className="text-xs font-medium text-[#1d1d1f] block truncate tracking-[-0.12px]">
+                                                    {memberName}
+                                                </span>
+                                                {isSelf && (
+                                                    <span className="text-[10px] text-[#0066cc] font-medium">You</span>
+                                                )}
+                                            </div>
                                         </div>
-                                    ) : (
-                                        <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-[#1e2b72] shrink-0">
-                                            {member
-                                                .replace(" (You)", "")
-                                                .substring(0, 2)
-                                                .toUpperCase()}
+
+                                        {/* PARTICIPANT ACTIONS: MUTE & PIN */}
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            {/* Admin Mute Button */}
+                                            {isAdmin && !isSelf && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onMuteParticipant?.(memberId, memberName);
+                                                    }}
+                                                    className="px-2 py-1 rounded-full bg-[#f5f5f7] hover:bg-[#ff3b30]/10 text-[#1d1d1f] hover:text-[#ff3b30] text-[11px] font-medium tracking-[-0.12px] transition-all active:scale-95 flex items-center gap-1 cursor-pointer border border-[#e0e0e0]"
+                                                    title={`Mute ${memberName}`}
+                                                >
+                                                    <MicOff size={11} className="text-[#ff3b30]" />
+                                                    <span>Mute</span>
+                                                </button>
+                                            )}
+
+                                            {/* Pin Button */}
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    if (isMemberPinned) {
+                                                        onUnpin?.();
+                                                    } else {
+                                                        onPinParticipant?.(memberId, "self");
+                                                    }
+                                                }}
+                                                className={`w-6 h-6 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
+                                                    isMemberPinned
+                                                        ? "bg-[#0066cc] text-white"
+                                                        : "bg-[#f5f5f7] hover:bg-[#e0e0e0] text-[#1d1d1f] border border-[#e0e0e0]"
+                                                }`}
+                                                title={isMemberPinned ? "Unpin participant" : "Pin to desk"}
+                                            >
+                                                <Pin size={11} className={isMemberPinned ? "rotate-45" : ""} />
+                                            </button>
                                         </div>
-                                    )}
-                                    <span className="text-sm font-semibold text-slate-700">
-                                        {member}
-                                    </span>
-                                </div>
-                            ))
+                                    </div>
+                                );
+                            })
                         )}
 
                         {/* View All / Show Less inside the scrollable list */}
                         {!showHandRaise &&
                             !showAll &&
-                            displayParticipants.length > 8 && (
-                                <div
+                            filteredParticipants.length > 10 && (
+                                <button
+                                    type="button"
                                     onClick={() => setShowAll(true)}
-                                    className="border border-slate-200 bg-slate-50 rounded-xl px-3 py-2.5 flex items-center justify-between hover:bg-slate-100 cursor-pointer text-[#0f172a] transition-all"
+                                    className="w-full border border-[#e0e0e0] bg-[#f5f5f7] hover:bg-[#e0e0e0] rounded-[14px] px-3 py-2 flex items-center justify-between cursor-pointer text-[#1d1d1f] transition-all active:scale-95"
                                 >
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 rounded-full bg-[#0f172a] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                                            +{displayParticipants.length - 8}
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-6 h-6 rounded-full bg-[#1d1d1f] text-white flex items-center justify-center text-[10px] font-semibold shrink-0">
+                                            +{filteredParticipants.length - 10}
                                         </div>
-                                        <span className="text-sm font-bold text-slate-800">
+                                        <span className="text-xs font-medium tracking-[-0.12px]">
                                             View All Participants
                                         </span>
                                     </div>
-                                    <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
-                                        {displayParticipants.length} total
+                                    <span className="text-[11px] font-semibold text-[#0066cc]">
+                                        {filteredParticipants.length} total
                                     </span>
-                                </div>
+                                </button>
                             )}
 
                         {!showHandRaise &&
                             showAll &&
-                            displayParticipants.length > 8 && (
-                                <div
+                            filteredParticipants.length > 10 && (
+                                <button
+                                    type="button"
                                     onClick={() => setShowAll(false)}
-                                    className="border border-dashed border-slate-300 bg-slate-50/50 rounded-xl px-3 py-2 flex items-center justify-center hover:bg-slate-100 cursor-pointer text-slate-600 transition-all font-bold text-sm h-12"
+                                    className="w-full border border-dashed border-[#e0e0e0] bg-[#f5f5f7]/50 rounded-[14px] px-3 py-2 flex items-center justify-center hover:bg-[#f5f5f7] cursor-pointer text-[#7a7a7a] transition-all font-medium text-xs tracking-[-0.12px] active:scale-95"
                                 >
                                     Show Less
-                                </div>
+                                </button>
                             )}
                     </div>
                 </div>
+                </>
             )}
 
             {/* MENU PANEL (Chat/Notes/AI) */}
             {showMenuPage && (
-                <div className="absolute sm:relative inset-0 sm:inset-auto z-50 sm:z-auto w-full sm:w-[20%] sm:min-w-[300px] bg-white rounded-[24px] border border-slate-200/80 p-4 h-full flex flex-col shadow-[0_4px_20px_rgba(0,0,0,0.02)] animate-slide-in-right">
+                <>
+                    {/* Mobile Backdrop */}
+                    <div
+                        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
+                        onClick={() => setShowMenuPage(false)}
+                    />
+                    <div className="fixed md:relative inset-y-0 right-0 z-[60] w-full max-w-sm md:max-w-none md:w-80 lg:w-88 xl:w-96 bg-white border-l border-[#e0e0e0] p-4 h-full flex flex-col shadow-2xl md:shadow-none animate-slide-in-right">
                     <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
                         <h2 className="text-[18px] font-bold text-slate-800">
                             Menu
@@ -598,6 +736,7 @@ const Sidebar = ({
                         )}
                     </div>
                 </div>
+                </>
             )}
 
             {/* ADD PARTICIPANTS PANEL */}
