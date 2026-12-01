@@ -3,7 +3,7 @@ import ChatList from "../chat/ChatList";
 import SessionCard from "./SessionCard";
 import CreateHuddle from "./CreateHuddle";
 import ScheduledMeetings from "./ScheduledMeetings";
-import MiniCalendar from "../calender/MiniCalender";
+import MiniCalendar from "../calender/MiniCalendar";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Search, Filter, Check, Trash2 } from "lucide-react";
