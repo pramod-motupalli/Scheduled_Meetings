@@ -665,9 +665,12 @@ class LiveKitTokenView(APIView):
         if lk_url.startswith("http"):
             lk_url = lk_url.replace("http", "ws", 1)
 
+        ws_url = getattr(settings, "WS_URL", "")
+
         return Response({
             "token": token,
             "url": lk_url,
+            "ws_url": ws_url,
             "room": meeting.meeting_code,
             "identity": str(user.id),
             "role": role,

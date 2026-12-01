@@ -1,22 +1,40 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
+import { getSdkConfig } from "../services/api.js";
+
+function getDefaultDateTimeLocal() {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setMinutes(0, 0, 0);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export default function HuddleWidget({
   publicKey,
   sessionToken,
   apiBaseUrl = "",
-  meetingCode,
+  meetingCode: initialMeetingCode = "",
+  initialView = "lobby",
   mode = "modal",
   onEvent,
   onClose,
 }) {
-  const [phase, setPhase] = useState("lobby"); // lobby | connecting | active
+  const [meetingCode, setMeetingCode] = useState(initialMeetingCode);
+  const [phase, setPhase] = useState(initialView === "schedule" ? "schedule" : "lobby"); // schedule | lobby | connecting | active
   const [error, setError] = useState("");
   const [micEnabled, setMicEnabled] = useState(true);
   const [camEnabled, setCamEnabled] = useState(true);
   const [meetingInfo, setMeetingInfo] = useState(null);
   const [participants, setParticipants] = useState([]);
   const [elapsedSec, setElapsedSec] = useState(0);
+
+  // Schedule form state
+  const [schedTitle, setSchedTitle] = useState("Technical Interview");
+  const [schedDatetime, setSchedDatetime] = useState(getDefaultDateTimeLocal);
+  const [schedParticipants, setSchedParticipants] = useState("");
+  const [schedDescription, setSchedDescription] = useState("");
+  const [schedSubmitting, setSchedSubmitting] = useState(false);
+  const [scheduledMeeting, setScheduledMeeting] = useState(null);
 
   const previewVideoRef = useRef(null);
   const previewStreamRef = useRef(null);
@@ -112,6 +130,47 @@ export default function HuddleWidget({
     }
   }, [participants, phase]);
 
+  const handleScheduleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSchedSubmitting(true);
+
+    try {
+      const base = apiBaseUrl.replace(/\/$/, "");
+      const emails = schedParticipants
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const res = await fetch(`${base}/api/v1/sdk/meetings/schedule/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Api-Key": publicKey,
+          Authorization: `Bearer ${sessionToken}`,
+        },
+        body: JSON.stringify({
+          title: schedTitle.trim(),
+          description: schedDescription.trim(),
+          datetime: new Date(schedDatetime).toISOString(),
+          participant_emails: emails,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || data.detail || "Unable to schedule interview.");
+      }
+
+      setScheduledMeeting(data.meeting);
+      emit("scheduled", { meeting: data.meeting });
+    } catch (err) {
+      setError(err.message || "Failed to schedule interview.");
+      emit("error", { message: err.message });
+    } finally {
+      setSchedSubmitting(false);
+    }
+  };
+
   const handleJoin = async () => {
     setError("");
     setPhase("connecting");
@@ -145,7 +204,8 @@ export default function HuddleWidget({
           setPhase("lobby");
         });
 
-      await room.connect(data.livekit_url, data.livekit_token);
+      const lkUrl = (getSdkConfig().enabled && getSdkConfig().livekitUrl) || data.livekit_url;
+      await room.connect(lkUrl, data.livekit_token);
       await room.localParticipant.setCameraEnabled(camEnabled);
       await room.localParticipant.setMicrophoneEnabled(micEnabled);
 
@@ -198,14 +258,26 @@ export default function HuddleWidget({
         : "huddle-shell--modal",
   ].join(" ");
 
+  const headerTitle =
+    phase === "schedule"
+      ? "Schedule Interview"
+      : meetingInfo?.title || `Room ${meetingCode}`;
+
+  const headerSubtitle =
+    phase === "schedule"
+      ? scheduledMeeting
+        ? "Interview scheduled"
+        : "Create a new interview room"
+      : phase === "active"
+        ? `${formatTimer(elapsedSec)} · ${participants.length} in room`
+        : "Ready to join";
+
   const content = (
     <div className={shellClass}>
       <div className="huddle-header">
         <div>
-          <h2 className="huddle-title">{meetingInfo?.title || `Room ${meetingCode}`}</h2>
-          <span className="huddle-meta">
-            {phase === "active" ? `${formatTimer(elapsedSec)} · ${participants.length} in room` : "Ready to join"}
-          </span>
+          <h2 className="huddle-title">{headerTitle}</h2>
+          <span className="huddle-meta">{headerSubtitle}</span>
         </div>
         {mode === "modal" && (
           <button type="button" className="huddle-close" onClick={handleLeave} aria-label="Close">
@@ -214,7 +286,115 @@ export default function HuddleWidget({
         )}
       </div>
 
-      {phase !== "active" ? (
+      {phase === "schedule" ? (
+        <div className="huddle-schedule">
+          {scheduledMeeting ? (
+            <div className="huddle-success-box">
+              <div>
+                <p className="huddle-title" style={{ marginBottom: 4 }}>
+                  {scheduledMeeting.title}
+                </p>
+                <span className="huddle-meta">
+                  {new Date(scheduledMeeting.scheduled_start).toLocaleString()}
+                </span>
+              </div>
+
+              <div>
+                <span className="huddle-field-label">Meeting code</span>
+                <span className="huddle-code-pill">{scheduledMeeting.meeting_code}</span>
+              </div>
+
+              <div className="huddle-schedule-actions">
+                <button
+                  type="button"
+                  className="huddle-btn"
+                  onClick={() => {
+                    setScheduledMeeting(null);
+                    setError("");
+                  }}
+                >
+                  Schedule another
+                </button>
+                <button
+                  type="button"
+                  className="huddle-btn huddle-btn--primary"
+                  style={{ width: "auto" }}
+                  onClick={() => {
+                    setMeetingCode(scheduledMeeting.meeting_code);
+                    setMeetingInfo(scheduledMeeting);
+                    setPhase("lobby");
+                  }}
+                >
+                  Enter interview room
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleScheduleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div className="huddle-schedule-grid">
+                <div>
+                  <label className="huddle-field-label">Interview title</label>
+                  <input
+                    className="huddle-input"
+                    required
+                    value={schedTitle}
+                    onChange={(e) => setSchedTitle(e.target.value)}
+                    placeholder="e.g. Senior Frontend Interview"
+                  />
+                </div>
+                <div>
+                  <label className="huddle-field-label">Date &amp; time</label>
+                  <input
+                    type="datetime-local"
+                    className="huddle-input"
+                    required
+                    value={schedDatetime}
+                    onChange={(e) => setSchedDatetime(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="huddle-field-label">Candidate / participant emails (comma-separated)</label>
+                <input
+                  className="huddle-input"
+                  value={schedParticipants}
+                  onChange={(e) => setSchedParticipants(e.target.value)}
+                  placeholder="candidate@example.com, interviewer@company.com"
+                />
+              </div>
+
+              <div>
+                <label className="huddle-field-label">Notes (optional)</label>
+                <textarea
+                  className="huddle-textarea"
+                  value={schedDescription}
+                  onChange={(e) => setSchedDescription(e.target.value)}
+                  placeholder="Role details, agenda, or interview panel notes..."
+                />
+              </div>
+
+              {error && <div className="huddle-error">{error}</div>}
+
+              <div className="huddle-schedule-actions">
+                {mode === "modal" && (
+                  <button type="button" className="huddle-btn" onClick={handleLeave}>
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="huddle-btn huddle-btn--primary"
+                  style={{ width: "auto" }}
+                  disabled={schedSubmitting}
+                >
+                  {schedSubmitting ? "Scheduling..." : "Schedule interview"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      ) : phase !== "active" ? (
         <div className="huddle-lobby">
           <div className="huddle-preview">
             {camEnabled ? (

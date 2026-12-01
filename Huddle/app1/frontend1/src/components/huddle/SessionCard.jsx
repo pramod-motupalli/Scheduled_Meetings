@@ -1,91 +1,85 @@
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Share2 } from "lucide-react";
+import { Share2, Sparkles, FileText, Play } from "lucide-react";
 
 export default function SessionCard({ session, isSelected, onToggleSelect, onOpenTranscript, onOpenSummary }) {
-  
-
   const navigate = useNavigate();
 
   return (
-    <div
-      className={`rounded-xl border ${["Ongoing", "Scheduled", "Completed"].includes(session.status)
-        ? "border-[#1e2b72]/30 hover:border-[#1e2b72]"
-        : "border-gray-200 hover:border-gray-300"
-        } bg-white p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300`}
-    >
+    <div className="rounded-xl border border-slate-200/80 hover:border-slate-300 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors">
       {/* Header */}
-      <div className="flex justify-between items-center mb-1.5">
-        <div className="flex items-center gap-2">
+      <div className="flex justify-between items-center mb-2">
+        <div className="flex items-center gap-2.5">
           {onToggleSelect && (
             <input
               type="checkbox"
               checked={isSelected || false}
               onChange={onToggleSelect}
               onClick={(e) => e.stopPropagation()}
-              className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-[#162B66] focus:ring-[#162B66]/20 cursor-pointer"
             />
           )}
-          <p className="text-[11px] font-bold text-[#1e2b72] uppercase tracking-wider">
+          <span className="text-[11px] font-medium text-slate-500 tracking-wide">
             {session.project}
-          </p>
+          </span>
         </div>
 
         {session.status === "Ongoing" && (
-          <span className="text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm border border-red-100">
-            <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse-red" />
-            LIVE
+          <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full flex items-center gap-1.5 border border-emerald-200/60">
+            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+            Live
           </span>
         )}
       </div>
 
       {/* Title & Description */}
-      <h2 className="text-sm font-bold text-gray-900 mb-1">
+      <h2 className="text-base font-semibold text-slate-900 mb-1">
         {session.title}
       </h2>
 
-      <p className="text-xs text-gray-500 leading-relaxed mb-3">
+      <p className="text-sm text-slate-500 leading-relaxed mb-4">
         {session.description}
       </p>
 
       {/* Participants & Time */}
-      <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
-        <div className="flex items-center gap-1.5">
-          <img
-            src="/avatars/avatar1.png"
-            alt="participant"
-            className="w-5 h-5 rounded-full border border-white shadow-sm"
-            onError={(e) => {
-              e.target.src = "https://i.pravatar.cc/50?u=1";
-            }}
-          />
-          <img
-            src="/avatars/avatar2.png"
-            alt="participant"
-            className="w-5 h-5 rounded-full border border-white shadow-sm"
-            onError={(e) => {
-              e.target.src = "https://i.pravatar.cc/50?u=2";
-            }}
-          />
+      <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+        <div className="flex items-center gap-2">
+          <div className="flex -space-x-1.5">
+            <img
+              src="/avatars/avatar1.png"
+              alt="participant"
+              className="w-5 h-5 rounded-full ring-2 ring-white object-cover"
+              onError={(e) => {
+                e.target.src = "https://i.pravatar.cc/50?u=1";
+              }}
+            />
+            <img
+              src="/avatars/avatar2.png"
+              alt="participant"
+              className="w-5 h-5 rounded-full ring-2 ring-white object-cover"
+              onError={(e) => {
+                e.target.src = "https://i.pravatar.cc/50?u=2";
+              }}
+            />
+          </div>
 
-          <span className="bg-gray-100 text-gray-600 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+          <span className="bg-slate-100 text-slate-600 text-[11px] font-medium px-2 py-0.5 rounded-full tabular-nums">
             +{session.participants}
           </span>
 
-          <span className="ml-1.5 font-medium text-gray-400">{session.time}</span>
+          <span className="text-slate-400 tabular-nums">{session.time}</span>
         </div>
 
-        {(session.status === "Scheduled" ||
-          session.status === "Completed") &&
+        {(session.status === "Scheduled" || session.status === "Completed") &&
           session.date && (
-            <span className="text-gray-400 font-medium">{session.date}</span>
+            <span className="text-slate-400 font-medium tabular-nums">{session.date}</span>
           )}
       </div>
 
       {/* Action Buttons */}
-      <div className="mt-1">
+      <div>
         {session.status === "Ongoing" && (
-          <div className="flex gap-2 items-center w-full mt-2">
+          <div className="flex gap-2 items-center w-full">
             <button
               onClick={() => {
                 if (session.isDatabase && session.link) {
@@ -94,31 +88,33 @@ export default function SessionCard({ session, isSelected, onToggleSelect, onOpe
                   navigate("/meeting");
                 }
               }}
-              className="flex-1 bg-gradient-to-r from-[#002266] to-[#0c3aa3] hover:from-[#001744] hover:to-[#0a318a] hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 text-white py-2 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer"
+              className="flex-1 bg-[#162B66] hover:bg-[#1E3A8A] text-white h-9 rounded-xl text-xs font-medium transition-colors cursor-pointer"
             >
               Join Room
             </button>
-            
+
             {session.title === "Instant Huddle" && (
               <button
                 onClick={async () => {
                   const fullLink = `${window.location.origin}${session.link}`;
                   try {
                     await navigator.clipboard.writeText(fullLink);
-                    toast.success("Link copied!");
+                    toast.success("Link copied");
                   } catch {
                     toast.error("Failed to copy link");
                   }
                   if (navigator.share) {
-                    navigator.share({
-                      title: 'Join my Huddle Meeting',
-                      text: 'Click the link to join my huddle meeting',
-                      url: fullLink,
-                    }).catch(console.warn);
+                    navigator
+                      .share({
+                        title: "Join my Huddle Meeting",
+                        text: "Click the link to join my huddle meeting",
+                        url: fullLink,
+                      })
+                      .catch(console.warn);
                   }
                 }}
-                className="shrink-0 p-2 bg-slate-50 hover:bg-indigo-50 text-slate-500 hover:text-[#1e2b72] border border-slate-200 rounded-lg transition-all duration-200 cursor-pointer flex items-center justify-center h-8 w-8"
-                title="Share Meeting"
+                className="shrink-0 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-xl transition-colors cursor-pointer flex items-center justify-center h-9 w-9"
+                title="Share meeting link"
               >
                 <Share2 className="size-4" />
               </button>
@@ -127,113 +123,33 @@ export default function SessionCard({ session, isSelected, onToggleSelect, onOpe
         )}
 
         {session.status === "Scheduled" && session.date && (
-          <p className="text-gray-400 italic text-xs">
+          <p className="text-slate-400 text-xs">
             Scheduled for {session.date}
           </p>
         )}
 
         {session.status === "Completed" && (
-          <div className="flex items-center gap-3 mt-3 flex-wrap">
-            {/* AI SUMMARY */}
-            <div
-              className="
-                                p-[1px]
-                                rounded-[13px]
-                                bg-[linear-gradient(90deg,#ff7a18,#ff4fd8,#3b82f6,#1d4ed8)]
-                                hover:shadow-md
-                                transition-all
-                                duration-300
-                                hover:-translate-y-0.5
-                                active:translate-y-0
-                            "
+          <div className="flex items-center gap-2 flex-wrap pt-1">
+            <button
+              onClick={() => onOpenSummary(session)}
+              className="h-8 px-3 rounded-lg bg-indigo-50/70 hover:bg-indigo-100/80 text-[#162B66] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <button
-                onClick={() => onOpenSummary(session)}
-                className="
-    h-[36px]
-    min-w-[110px]
-    px-3
-    rounded-[12px]
-    bg-white
-    text-[#0046BB]
-    text-[13px]
-    font-semibold
-    flex
-    items-center
-    justify-center
-    transition-all
-    duration-300
-    whitespace-nowrap
-    hover:bg-[#002266]
-    hover:text-white
-    cursor-pointer"
-              >
-                AI Summary
-              </button>
-            </div>
+              <Sparkles className="w-3.5 h-3.5" />
+              AI Summary
+            </button>
 
-           
-
-            {/* VIEW TRANSCRIPT */}
             <button
               onClick={() => onOpenTranscript(session)}
-              className="
-    shadow-[0_4px_12px_rgba(0,34,102,0.08)]
-    h-[36px]
-    min-w-[110px]
-    px-3
-    rounded-[13px]
-    bg-white
-    border
-    border-[#002266]
-    text-[#002266]
-    text-[13px]
-    font-semibold
-    flex
-    items-center
-    justify-center
-    transition-all
-    duration-300
-    whitespace-nowrap
-    hover:bg-[#002266]
-    hover:text-white
-    hover:-translate-y-0.5
-    active:translate-y-0
-    hover:shadow-md
-    cursor-pointer
-  "
+              className="h-8 px-3 rounded-lg bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
+              <FileText className="w-3.5 h-3.5 text-slate-500" />
               View Transcript
             </button>
-      
-            {/* VIEW RECORDING */}
+
             <button
-              className="
-    shadow-[0_4px_12px_rgba(0,34,102,0.08)]
-    h-[36px]
-    min-w-[110px]
-    px-3
-    rounded-[13px]
-    bg-white
-    border
-    border-[#002266]
-    text-[#002266]
-    text-[13px]
-    font-semibold
-    flex
-    items-center
-    justify-center
-    transition-all
-    duration-300
-    whitespace-nowrap
-    hover:bg-[#002266]
-    hover:text-white
-    hover:-translate-y-0.5
-    active:translate-y-0
-    hover:shadow-md
-    cursor-pointer
-  "
+              className="h-8 px-3 rounded-lg bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
+              <Play className="w-3.5 h-3.5 text-slate-500" />
               View Recording
             </button>
           </div>

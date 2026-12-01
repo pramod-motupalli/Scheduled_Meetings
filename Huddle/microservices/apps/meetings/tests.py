@@ -275,3 +275,132 @@ class MicroserviceSecurityAndHealthTests(APITestCase):
             self.assertTrue(user.is_authenticated)
             self.assertEqual(user.email, "jwtuser@test.com")
             self.assertEqual(user.id, "42")
+
+
+class SuperAdminDashboardTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        AuthUser = get_user_model()
+        self.regular_user = AuthUser.objects.create_user(
+            username="regular",
+            password="password123",
+        )
+        self.superuser = AuthUser.objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="password123",
+        )
+
+    def test_non_superuser_redirected(self):
+        self.client.force_login(self.regular_user)
+        response = self.client.get("/api/super-admin/dashboard/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/")
+
+    def test_superuser_can_create_product_and_pk_sk_pair(self):
+        self.client.force_login(self.superuser)
+
+        create_resp = self.client.post(
+            "/api/super-admin/dashboard/",
+            {
+                "action": "create_product",
+                "name": "Demo App",
+                "slug": "demo-app",
+                "status": "active",
+                "allowed_origins": "http://localhost:3000, https://demo.example.com",
+            },
+        )
+        self.assertEqual(create_resp.status_code, 302)
+        product = Product.objects.get(slug="demo-app")
+        self.assertEqual(
+            product.allowed_origins,
+            ["http://localhost:3000", "https://demo.example.com"],
+        )
+
+        gen_resp = self.client.post(
+            "/api/super-admin/dashboard/",
+            {
+                "action": "generate_api_key",
+                "product_id": str(product.id),
+                "environment": "test",
+                "rate_limit": "500",
+            },
+            follow=True,
+        )
+        self.assertEqual(gen_resp.status_code, 200)
+        self.assertContains(gen_resp, "pk_test_")
+        self.assertContains(gen_resp, "sk_test_")
+
+        keys = list(ProductApiKey.objects.filter(product=product))
+        self.assertEqual(len(keys), 2)
+        self.assertEqual({k.key_type for k in keys}, {ProductApiKey.KEY_TYPE_PUBLIC, ProductApiKey.KEY_TYPE_SECRET})
+        self.assertEqual(keys[0].pair_id, keys[1].pair_id)
+        self.assertTrue(all(k.is_active for k in keys))
+
+        # Toggle one key off and back on
+        toggle_resp = self.client.post(
+            "/api/super-admin/dashboard/",
+            {"action": "toggle_key_status", "key_id": str(keys[0].id)},
+        )
+        self.assertEqual(toggle_resp.status_code, 302)
+        keys[0].refresh_from_db()
+        self.assertFalse(keys[0].is_active)
+
+
+class SecretKeyAndSdkSessionMeetingsTests(APITestCase):
+    def setUp(self):
+        from apps.meetings.services import create_sdk_key_pair
+
+        self.product = Product.objects.create(
+            name="SK Only Product",
+            slug="sk-only-product",
+            status="active",
+        )
+        self.raw_pk, self.raw_sk, _, _ = create_sdk_key_pair(self.product, environment="live")
+
+    def test_list_meetings_with_sdk_session_token_without_x_api_key(self):
+        session_resp = self.client.post(
+            "/api/v1/sdk/session/",
+            {
+                "external_user_id": "ext-1",
+                "email": "pramod@gmail.com",
+                "name": "Pramod",
+            },
+            format="json",
+            HTTP_X_API_SECRET=self.raw_sk,
+        )
+        self.assertEqual(session_resp.status_code, 200)
+        session_token = session_resp.data["session_token"]
+
+        resp = self.client.get(
+            "/api/meetings/",
+            HTTP_AUTHORIZATION=f"Bearer {session_token}",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data, [])
+
+    def test_list_meetings_with_x_api_secret_header(self):
+        user = User.objects.create(
+            product=self.product,
+            external_user_id="ext-2",
+            email="pramod2@gmail.com",
+            name="Pramod 2",
+            role="participant",
+        )
+        from backend.jwt_utils import mint_sdk_session_token
+
+        token_data = mint_sdk_session_token(
+            product_id=str(self.product.id),
+            user_id=str(user.id),
+            external_user_id=user.external_user_id,
+            email=user.email,
+            name=user.name,
+            role=user.role,
+        )
+        resp = self.client.get(
+            "/api/meetings/",
+            HTTP_AUTHORIZATION=f"Bearer {token_data['session_token']}",
+            HTTP_X_API_SECRET=self.raw_sk,
+        )
+        self.assertEqual(resp.status_code, 200)

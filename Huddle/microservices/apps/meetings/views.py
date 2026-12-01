@@ -10,6 +10,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.urls import reverse_lazy
 from django.views.generic import CreateView
 from .models import *
+from .services import create_sdk_key_pair
 import time
 import jwt
 from django.http import JsonResponse
@@ -91,69 +92,110 @@ class SignupView(CreateView):
         messages.error(self.request, "Could not create account. Please check the errors below.")
         return super().form_invalid(form)
 
+def _parse_origins(raw_origins: str) -> list[str]:
+    if not raw_origins:
+        return []
+    parts = [part.strip() for part in raw_origins.replace("\n", ",").split(",")]
+    return sorted({part for part in parts if part})
+
+
 class SuperAdminDashboardView(LoginRequiredMixin, View):
     template_name = 'super_admin/dashboard.html'
-    
+
     def get(self, request, *args, **kwargs):
         if not request.user.is_superuser:
             messages.error(request, "You do not have permission to access the dashboard.")
             return redirect('/')
-            
+
         products = Product.objects.all().order_by('-created_at')
-        api_keys = ProductApiKey.objects.all().order_by('-created_at')
-        
+        api_keys = ProductApiKey.objects.select_related('product').order_by('-created_at')
+        generated_key_pair = request.session.pop('generated_key_pair', None)
+
         context = {
             'products': products,
             'api_keys': api_keys,
+            'generated_key_pair': generated_key_pair,
         }
         return render(request, self.template_name, context)
 
     def post(self, request, *args, **kwargs):
         if not request.user.is_superuser:
             return redirect('/')
-            
+
         action = request.POST.get('action')
-        
+
         if action == 'create_product':
-            name = request.POST.get('name')
-            slug = request.POST.get('slug')
+            name = (request.POST.get('name') or '').strip()
+            slug = (request.POST.get('slug') or '').strip()
             status = request.POST.get('status', 'active')
-            webhook_url = request.POST.get('webhook_url', '')
-            
-            if Product.objects.filter(slug=slug).exists():
+            webhook_url = (request.POST.get('webhook_url') or '').strip()
+            origins = _parse_origins(request.POST.get('allowed_origins', '')) or [
+                'http://localhost:3000',
+                'http://127.0.0.1:3000',
+            ]
+
+            if not name or not slug:
+                messages.error(request, "Product name and slug are required.")
+            elif Product.objects.filter(slug=slug).exists():
                 messages.error(request, f"Product with slug '{slug}' already exists.")
             else:
                 Product.objects.create(
                     name=name,
                     slug=slug,
                     status=status,
-                    webhook_url=webhook_url
+                    webhook_url=webhook_url,
+                    allowed_origins=origins,
                 )
                 messages.success(request, f"Product '{name}' registered successfully.")
-                
+
         elif action == 'generate_api_key':
             product_id = request.POST.get('product_id')
-            environment = request.POST.get('environment', 'development')
-            rate_limit = request.POST.get('rate_limit', 1000)
-            
+            environment = request.POST.get('environment', 'live')
+            if environment not in ('live', 'test'):
+                environment = 'live'
+            try:
+                rate_limit = max(0, int(request.POST.get('rate_limit') or 0))
+            except (TypeError, ValueError):
+                rate_limit = 0
+            extra_origins = _parse_origins(request.POST.get('allowed_origins', ''))
+
             try:
                 product = Product.objects.get(id=product_id)
-                raw_api_key = secrets.token_urlsafe(32)
-                ProductApiKey.objects.create(
-                    product=product,
-                    api_key_hash=make_password(raw_api_key),
+                if extra_origins:
+                    merged_origins = sorted(set(product.allowed_origins or []) | set(extra_origins))
+                    product.allowed_origins = merged_origins
+                    product.save(update_fields=['allowed_origins'])
+
+                raw_pk, raw_sk, _, _ = create_sdk_key_pair(
+                    product,
                     environment=environment,
                     rate_limit=rate_limit,
-                    is_active=True
                 )
-                msg = f"API Key generated for {product.name} ({environment}):<br><br>"
-                msg += f"<div class='raw-key-box'>{raw_api_key}</div>"
-                msg += "Please copy it now. You will not be able to see it again!"
-                messages.success(request, msg)
-                
+                request.session['generated_key_pair'] = {
+                    'product_name': product.name,
+                    'product_slug': product.slug,
+                    'environment': environment,
+                    'public_key': raw_pk,
+                    'secret_key': raw_sk,
+                }
+                messages.success(
+                    request,
+                    f"Generated paired pk_ and sk_ keys for {product.name} ({environment}). Copy them below — they will not be shown again.",
+                )
             except Product.DoesNotExist:
                 messages.error(request, "Selected product does not exist.")
-                
+
+        elif action == 'toggle_key_status':
+            key_id = request.POST.get('key_id')
+            try:
+                api_key = ProductApiKey.objects.get(id=key_id)
+                api_key.is_active = not api_key.is_active
+                api_key.save(update_fields=['is_active'])
+                state_label = "activated" if api_key.is_active else "revoked"
+                messages.success(request, f"Key {api_key.key_prefix}... has been {state_label}.")
+            except ProductApiKey.DoesNotExist:
+                messages.error(request, "Selected API key does not exist.")
+
         return redirect('super_admin_dashboard')
 
 

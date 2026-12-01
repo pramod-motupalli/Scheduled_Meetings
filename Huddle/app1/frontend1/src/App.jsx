@@ -1,12 +1,14 @@
 import { lazy, Suspense } from "react";
 import {
   BrowserRouter as Router,
+  MemoryRouter,
   Routes,
   Route,
   Navigate,
   useLocation,
 } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
+import { getSdkConfig } from "./services/api";
 
 // Pages (lazy-load heavy WebRTC/LiveKit room components)
 const Meeting = lazy(() => import("./components/MeetingRoom/Meeting"));
@@ -64,6 +66,11 @@ const isTokenExpired = (token) => {
    Protected Route
    ----------------------------- */
 const ProtectedRoute = ({ children }) => {
+  const sdk = getSdkConfig();
+  if (sdk.enabled && sdk.sessionToken) {
+    return children;
+  }
+
   const token = localStorage.getItem("token");
   const location = useLocation();
 
@@ -117,14 +124,10 @@ const Messaging = () => (
 /* -----------------------------
    App
 ----------------------------- */
-function App() {
+function AppRoutes() {
   return (
-    <>
-      <Toaster position="top-right" />
-
-      <Router>
-        <Suspense fallback={<div className="flex h-screen items-center justify-center text-sm text-slate-500">Loading...</div>}>
-        <Routes>
+    <Suspense fallback={<div className="flex h-screen items-center justify-center text-sm text-slate-500">Loading...</div>}>
+      <Routes>
           {/* Redirect */}
           <Route
             path="/"
@@ -278,7 +281,27 @@ function App() {
           {/* 404 */}
           <Route path="*" element={<NotFound />} />
         </Routes>
-        </Suspense>
+    </Suspense>
+  );
+}
+
+export function EmbeddedApp({ initialRoute = "/dashboard" }) {
+  return (
+    <>
+      <Toaster position="top-right" />
+      <MemoryRouter initialEntries={[initialRoute]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </>
+  );
+}
+
+function App() {
+  return (
+    <>
+      <Toaster position="top-right" />
+      <Router>
+        <AppRoutes />
       </Router>
     </>
   );

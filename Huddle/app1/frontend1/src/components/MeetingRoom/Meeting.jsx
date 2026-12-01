@@ -2,19 +2,28 @@ import { useState, useEffect, useRef } from "react";
 
 // Helper to detect mobile devices
 const isMobileDevice = () => /Android|iPhone|iPad|iPod|WebOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-import { microserviceApi } from "../../services/api.js";
+import { microserviceApi, getSdkConfig } from "../../services/api.js";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { Room, RoomEvent, Track, VideoPresets } from "livekit-client";
 import { startScreenShare, stopScreenShare } from "../../api/meeting.js";
 
 const apiBaseUrl = import.meta.env.VITE_MICROSERVICE_URL || "";
-// Derive WebSocket base URL from the current browser host so it works everywhere:
-// localhost dev, ngrok tunnels, LAN IPs — no env var needed.
-const wsBaseUrl = (() => {
+// Derive WebSocket base URL from SDK apiBaseUrl (when embedded) or current browser host
+const getWsBaseUrl = (backendWsUrl = "") => {
+    const sdk = getSdkConfig();
+    if (sdk.enabled && sdk.wsUrl) {
+        return sdk.wsUrl;
+    }
+    if (backendWsUrl) {
+        return backendWsUrl.replace(/\/$/, "");
+    }
+    if (sdk.enabled && sdk.apiBaseUrl) {
+        return sdk.apiBaseUrl.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
+    }
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${proto}//${window.location.host}`;
-})();
+};
 
 // Subcomponents
 import Header from "./Header.jsx";
@@ -222,6 +231,7 @@ const Meeting = () => {
 
     const [livekitToken, setLivekitToken] = useState("");
     const [livekitUrl, setLivekitUrl] = useState("");
+    const [backendWsUrl, setBackendWsUrl] = useState("");
     const [isTokenLoaded, setIsTokenLoaded] = useState(false);
 
     const initialUserIdRef = useRef(userId);
@@ -239,8 +249,12 @@ const Meeting = () => {
                 });
                 if (tokenResponse.data) {
                     setLivekitToken(tokenResponse.data.token || "");
+                    const sdkLkUrl = getSdkConfig().enabled ? getSdkConfig().livekitUrl : "";
                     const envUrl = import.meta.env.VITE_LIVEKIT_URL;
-                    setLivekitUrl(envUrl || tokenResponse.data.url || "");
+                    setLivekitUrl(sdkLkUrl || tokenResponse.data.url || envUrl || "");
+                    if (tokenResponse.data.ws_url) {
+                        setBackendWsUrl(tokenResponse.data.ws_url);
+                    }
                     const returnedRole = tokenResponse.data.role;
                     if (returnedRole) {
                         setUserRole(returnedRole);
@@ -855,7 +869,7 @@ const Meeting = () => {
 
         const connect = () => {
             if (isUnmounted) return;
-            const wsUrl = `${wsBaseUrl}/ws/participants/${meetingId}/`;
+            const wsUrl = `${getWsBaseUrl(backendWsUrl)}/ws/participants/${meetingId}/`;
             socket = new WebSocket(wsUrl);
             participantWsRef.current = socket;
 

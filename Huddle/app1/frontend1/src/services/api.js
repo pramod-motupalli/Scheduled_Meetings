@@ -1,5 +1,42 @@
 import axios from "axios";
 
+let sdkConfig = {
+  enabled: false,
+  apiBaseUrl: "",
+  wsUrl: "",
+  livekitUrl: "",
+  publicKey: "",
+  sessionToken: "",
+};
+
+export function configureSdkApi({
+  apiBaseUrl = "",
+  wsUrl = "",
+  livekitUrl = "",
+  publicKey = "",
+  sessionToken = "",
+} = {}) {
+  const normalizedBase = apiBaseUrl ? apiBaseUrl.replace(/\/$/, "") : "";
+  const normalizedWs = wsUrl ? wsUrl.replace(/\/$/, "") : "";
+  const normalizedLk = livekitUrl ? livekitUrl.replace(/\/$/, "") : "";
+  sdkConfig = {
+    enabled: Boolean(publicKey || sessionToken),
+    apiBaseUrl: normalizedBase,
+    wsUrl: normalizedWs,
+    livekitUrl: normalizedLk,
+    publicKey,
+    sessionToken,
+  };
+  if (normalizedBase) {
+    api.defaults.baseURL = normalizedBase;
+    microserviceApi.defaults.baseURL = normalizedBase;
+  }
+}
+
+export function getSdkConfig() {
+  return sdkConfig;
+}
+
 const api = axios.create({
   baseURL: "",  // relative; backend1 routes live under /socket.io via proxy
   headers: {
@@ -40,6 +77,9 @@ const attachRefreshInterceptor = (instance) => {
             }
           }
         } catch (refreshError) {
+          if (sdkConfig.enabled) {
+            return Promise.reject(refreshError);
+          }
           localStorage.removeItem("token");
           localStorage.removeItem("refresh");
           window.location.href = "/login";
@@ -61,20 +101,54 @@ export const microserviceApi = axios.create({
   },
 });
 
+let pendingSdkTokenPromise = null;
+
+async function getHuddleSessionToken() {
+  const cached = sessionStorage.getItem("huddle_session_token");
+  const expiresAt = Number(sessionStorage.getItem("huddle_session_expires_at") || 0);
+  if (cached && expiresAt > Date.now() + 30000) {
+    return cached;
+  }
+
+  if (!pendingSdkTokenPromise) {
+    pendingSdkTokenPromise = api
+      .post("/api/auth/huddle-token/", {})
+      .then((res) => {
+        const token = res.data?.session_token;
+        const expiresIn = Number(res.data?.expires_in || 900);
+        if (token) {
+          sessionStorage.setItem("huddle_session_token", token);
+          sessionStorage.setItem("huddle_session_expires_at", String(Date.now() + expiresIn * 1000));
+        }
+        return token || null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        pendingSdkTokenPromise = null;
+      });
+  }
+
+  return pendingSdkTokenPromise;
+}
+
 microserviceApi.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+  async (config) => {
+    if (sdkConfig.enabled) {
+      if (sdkConfig.publicKey) {
+        config.headers["X-Api-Key"] = sdkConfig.publicKey;
+      }
+      if (sdkConfig.sessionToken) {
+        config.headers.Authorization = `Bearer ${sdkConfig.sessionToken}`;
+      }
+      return config;
     }
-    
-    // X-Api-Key is injected by the API Gateway for first-party traffic.
-    // Only attach if explicitly provided in sessionStorage for developer testing.
-    const apiKey = sessionStorage.getItem("api_key") || "";
-    if (apiKey && apiKey !== "null" && apiKey !== "undefined") {
-      config.headers["X-Api-Key"] = apiKey;
+
+    const authToken = localStorage.getItem("token");
+    if (authToken) {
+      const sdkToken = await getHuddleSessionToken();
+      config.headers.Authorization = `Bearer ${sdkToken || authToken}`;
     }
-    
+
     return config;
   },
   (error) => {

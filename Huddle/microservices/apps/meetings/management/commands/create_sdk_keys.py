@@ -1,10 +1,7 @@
-import secrets
-import uuid
-
-from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand
 
-from apps.meetings.models import Product, ProductApiKey
+from apps.meetings.models import Product
+from apps.meetings.services import create_sdk_key_pair
 
 
 class Command(BaseCommand):
@@ -41,30 +38,7 @@ class Command(BaseCommand):
             product.allowed_origins = sorted(existing)
             product.save(update_fields=["allowed_origins"])
 
-        pair_id = uuid.uuid4()
-        raw_pk = f"pk_{env_name}_{secrets.token_urlsafe(24)}"
-        raw_sk = f"sk_{env_name}_{secrets.token_urlsafe(32)}"
-
-        ProductApiKey.objects.create(
-            product=product,
-            key_type=ProductApiKey.KEY_TYPE_PUBLIC,
-            pair_id=pair_id,
-            key_prefix=raw_pk[:12],
-            key_lookup_hash=ProductApiKey.compute_lookup_hash(raw_pk),
-            api_key_hash=make_password(raw_pk),
-            environment=env_name,
-            is_active=True,
-        )
-        ProductApiKey.objects.create(
-            product=product,
-            key_type=ProductApiKey.KEY_TYPE_SECRET,
-            pair_id=pair_id,
-            key_prefix=raw_sk[:12],
-            key_lookup_hash=ProductApiKey.compute_lookup_hash(raw_sk),
-            api_key_hash=make_password(raw_sk),
-            environment=env_name,
-            is_active=True,
-        )
+        raw_pk, raw_sk, _, _ = create_sdk_key_pair(product, environment=env_name)
 
         self.stdout.write(self.style.SUCCESS(f"Product: {product.name} ({product.slug})"))
         self.stdout.write(f"Allowed Origins: {product.allowed_origins}")

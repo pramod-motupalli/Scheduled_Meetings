@@ -1,6 +1,6 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Home, Video } from "lucide-react";
+import { Home, Video, CheckCircle2 } from "lucide-react";
 
 export default function ThankYou() {
     const navigate = useNavigate();
@@ -18,50 +18,45 @@ export default function ThankYou() {
     };
 
     return (
-        <div className="min-h-screen bg-[#F8F9FB] flex flex-col items-center justify-center p-6 font-sans">
-            <div className="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 flex flex-col">
-                <div className="h-48 w-full bg-slate-100 relative">
-                    <img
-                        src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=800"
-                        alt="Thank you"
-                        className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+        <div className="min-h-screen bg-[#F7F8FA] flex flex-col items-center justify-center p-6">
+            <div className="max-w-md w-full bg-white rounded-2xl shadow-[0_8px_30px_rgba(15,23,42,0.04)] border border-slate-200/80 p-8 text-center space-y-6">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mx-auto text-[#162B66]">
+                    <CheckCircle2 className="w-7 h-7" />
                 </div>
-                <div className="p-8 text-center space-y-6">
-                    <div>
-                        <h1 className="text-3xl font-black text-slate-800 tracking-tight">
-                            You left the Huddle
-                        </h1>
-                        <p className="text-slate-500 font-medium mt-2">
-                            Thank you for participating! The meeting has ended for you.
-                        </p>
-                    </div>
 
-                    <div className="flex gap-3 w-full">
-                        {meetingId && (
-                            <Button
-                                onClick={() => {
-                                    if (company && letter && api_key) {
-                                        navigate(`/${company}/${letter}/${api_key}/room/${meetingId}?name=${encodeURIComponent(name || "Guest")}&role=${role || "guest"}`);
-                                    } else {
-                                        navigate(`/room/${meetingId}?name=${encodeURIComponent(name || "Guest")}&role=${role || "guest"}`);
-                                    }
-                                }}
-                                className="flex-1 bg-white hover:bg-slate-50 text-[#1e2b72] border border-[#1e2b72]/20 py-6 h-12 rounded-xl font-bold transition-all duration-200 text-base flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                                <Video size={18} />
-                                Join Again
-                            </Button>
-                        )}
+                <div className="space-y-2">
+                    <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">
+                        You left the Huddle
+                    </h1>
+                    <p className="text-sm text-slate-500 leading-relaxed">
+                        The meeting has ended for you. You can rejoin the room or return to your workspace.
+                    </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2.5 w-full pt-2">
+                    {meetingId && (
                         <Button
-                            onClick={handleGoHome}
-                            className="flex-1 bg-[#1e2b72] hover:bg-[#152060] text-white py-6 h-12 rounded-xl font-bold transition-all duration-200 text-base flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                            variant="outline"
+                            onClick={() => {
+                                if (company && letter && api_key) {
+                                    navigate(`/${company}/${letter}/${api_key}/room/${meetingId}?name=${encodeURIComponent(name || "Guest")}&role=${role || "guest"}`);
+                                } else {
+                                    navigate(`/room/${meetingId}?name=${encodeURIComponent(name || "Guest")}&role=${role || "guest"}`);
+                                }
+                            }}
+                            className="flex-1 bg-white hover:bg-slate-50 text-slate-700 border-slate-200 h-11 rounded-xl font-medium transition-colors text-sm flex items-center justify-center gap-2 cursor-pointer"
                         >
-                            <Home size={18} />
-                            Return to Home
+                            <Video size={16} />
+                            Join Again
                         </Button>
-                    </div>
+                    )}
+                    <Button
+                        onClick={handleGoHome}
+                        className="flex-1 bg-[#162B66] hover:bg-[#1E3A8A] text-white h-11 rounded-xl font-medium transition-colors text-sm flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <Home size={16} />
+                        Return to Home
+                    </Button>
                 </div>
             </div>
         </div>

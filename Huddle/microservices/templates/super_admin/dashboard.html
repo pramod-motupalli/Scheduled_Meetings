@@ -253,13 +253,73 @@
         .raw-key-box {
             background: rgba(0, 0, 0, 0.3);
             border: 1px solid var(--accent-color);
-            padding: 15px;
+            padding: 12px 15px;
             border-radius: 8px;
             font-family: monospace;
-            font-size: 16px;
+            font-size: 14px;
             color: var(--accent-color);
             word-break: break-all;
-            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .key-pair-panel {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--accent-color);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 10px;
+        }
+
+        .key-pair-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-top: 14px;
+        }
+
+        @media (min-width: 900px) {
+            .key-pair-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .key-label {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .btn-copy, .btn-action {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--card-border);
+            color: var(--text-primary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.2s;
+        }
+
+        .btn-copy:hover, .btn-action:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .badge-public {
+            background-color: rgba(99, 102, 241, 0.15);
+            color: #a5b4fc;
+        }
+
+        .badge-secret {
+            background-color: rgba(245, 158, 11, 0.15);
+            color: #fcd34d;
         }
     </style>
 </head>
@@ -274,14 +334,42 @@
     </header>
 
     <main>
-        <!-- Flash messages -->
+        <!-- Flash messages & Newly Generated Key Pair -->
         <div class="full-width">
             {% if messages %}
                 {% for message in messages %}
                     <div class="alert {% if message.tags == 'success' %}alert-success{% else %}alert-error{% endif %}">
-                        {{ message|safe }}
+                        {{ message }}
                     </div>
                 {% endfor %}
+            {% endif %}
+
+            {% if generated_key_pair %}
+                <div class="key-pair-panel">
+                    <div class="card-title" style="margin-bottom: 6px;">
+                        <span>Generated SDK Key Pair — {{ generated_key_pair.product_name }} ({{ generated_key_pair.environment }})</span>
+                        <span class="badge badge-active">Shown Once</span>
+                    </div>
+                    <p style="font-size: 13px; color: var(--text-secondary);">
+                        Copy both keys now. Only the hashed values are stored in the database.
+                    </p>
+                    <div class="key-pair-grid">
+                        <div>
+                            <div class="key-label">Public Key (Frontend / Client SDK)</div>
+                            <div class="raw-key-box">
+                                <span id="generated-pk">{{ generated_key_pair.public_key }}</span>
+                                <button type="button" class="btn-copy" onclick="copyKey('generated-pk', this)">Copy</button>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="key-label">Secret Key (Backend Only)</div>
+                            <div class="raw-key-box">
+                                <span id="generated-sk">{{ generated_key_pair.secret_key }}</span>
+                                <button type="button" class="btn-copy" onclick="copyKey('generated-sk', this)">Copy</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             {% endif %}
         </div>
 
@@ -356,6 +444,11 @@
                 </div>
 
                 <div class="form-group">
+                    <label for="allowed_origins">Allowed Origins (comma-separated)</label>
+                    <input type="text" id="allowed_origins" name="allowed_origins" placeholder="http://localhost:3000, http://127.0.0.1:3000">
+                </div>
+
+                <div class="form-group">
                     <label for="webhook_url">Webhook URL (optional)</label>
                     <input type="url" id="webhook_url" name="webhook_url" placeholder="https://api.acme.com/webhooks/huddle">
                 </div>
@@ -367,7 +460,7 @@
         <!-- Left: Product API Keys -->
         <div class="card">
             <div class="card-title">
-                <span>Product API Keys</span>
+                <span>Product API Keys (pk_ / sk_)</span>
                 <span style="font-size: 13px; font-weight: 500; color: var(--text-secondary);">Total: {{ api_keys|length }}</span>
             </div>
             <div class="table-container">
@@ -375,28 +468,49 @@
                     <thead>
                         <tr>
                             <th>Product</th>
+                            <th>Type</th>
+                            <th>Prefix</th>
                             <th>Environment</th>
                             <th>Status</th>
                             <th>Created At</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for api_key in api_keys %}
                             <tr>
                                 <td style="font-weight: 600;">{{ api_key.product.name }}</td>
+                                <td>
+                                    {% if api_key.key_type == 'public' %}
+                                        <span class="badge badge-public">Public</span>
+                                    {% else %}
+                                        <span class="badge badge-secret">Secret</span>
+                                    {% endif %}
+                                </td>
+                                <td style="font-family: monospace; color: var(--text-secondary);">{{ api_key.key_prefix|default:"-" }}...</td>
                                 <td style="color: var(--text-secondary);">{{ api_key.environment }}</td>
                                 <td>
                                     {% if api_key.is_active %}
                                         <span class="badge badge-active">Active</span>
                                     {% else %}
-                                        <span class="badge badge-inactive">Inactive</span>
+                                        <span class="badge badge-inactive">Revoked</span>
                                     {% endif %}
                                 </td>
                                 <td style="color: var(--text-secondary);">{{ api_key.created_at|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    <form method="POST" action="{% url 'super_admin_dashboard' %}" style="display:inline;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="toggle_key_status">
+                                        <input type="hidden" name="key_id" value="{{ api_key.id }}">
+                                        <button type="submit" class="btn-action">
+                                            {% if api_key.is_active %}Revoke{% else %}Activate{% endif %}
+                                        </button>
+                                    </form>
+                                </td>
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="4" style="text-align: center; color: var(--text-secondary); padding: 40px 0;">
+                                <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 40px 0;">
                                     No API keys generated yet.
                                 </td>
                             </tr>
@@ -406,9 +520,9 @@
             </div>
         </div>
 
-        <!-- Right: Create Product API Key form -->
+        <!-- Right: Create Product API Key Pair form -->
         <div class="card">
-            <div class="card-title">Generate API Key</div>
+            <div class="card-title">Generate pk_ / sk_ Key Pair</div>
             <form method="POST" action="{% url 'super_admin_dashboard' %}">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="generate_api_key">
@@ -422,29 +536,44 @@
                         {% endfor %}
                     </select>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="environment">Environment</label>
                     <select id="environment" name="environment" required>
-                        <option value="production">Production</option>
-                        <option value="staging">Staging</option>
-                        <option value="development">Development</option>
+                        <option value="live">Live (pk_live_ / sk_live_)</option>
+                        <option value="test">Test (pk_test_ / sk_test_)</option>
                     </select>
                 </div>
 
                 <div class="form-group">
-                    <label for="rate_limit">Rate Limit (req/min)</label>
-                    <input type="number" id="rate_limit" name="rate_limit" value="1000" required>
+                    <label for="key_allowed_origins">Add Allowed Origins (optional)</label>
+                    <input type="text" id="key_allowed_origins" name="allowed_origins" placeholder="https://app.example.com, http://localhost:3000">
+                </div>
+
+                <div class="form-group">
+                    <label for="rate_limit">Rate Limit (req/min, 0 = unlimited)</label>
+                    <input type="number" id="rate_limit" name="rate_limit" value="0" min="0" required>
                 </div>
 
                 <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 15px;">
-                    This will generate a unique key. The raw key will only be shown ONCE.
+                    Generates a paired Public (<code>pk_</code>) and Secret (<code>sk_</code>) key. Both raw keys are shown only ONCE.
                 </p>
 
-                <button type="submit" class="btn-submit">Generate Key</button>
+                <button type="submit" class="btn-submit">Generate Key Pair</button>
             </form>
         </div>
     </main>
+
+    <script>
+        function copyKey(elementId, button) {
+            const text = document.getElementById(elementId).textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const original = button.textContent;
+                button.textContent = "Copied!";
+                setTimeout(() => { button.textContent = original; }, 1500);
+            });
+        }
+    </script>
 
 </body>
 </html>

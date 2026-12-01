@@ -286,10 +286,11 @@ AUTHENTICATION_BACKENDS = [
 
 # CACHES is defined dynamically above alongside CHANNEL_LAYERS
 
-# LiveKit Server Settings
+# LiveKit & WebSocket Server Settings
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "http://localhost:7880")
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "devkey")
 LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "secret")
+WS_URL = os.getenv("WS_URL", "")
 
 # Celery Configuration
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6379/1")

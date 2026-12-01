@@ -4,9 +4,16 @@ from . import MeetingViews as meeting_views
 from . import sdk_views
 
 urlpatterns = [
+    # --- Auth & Super Admin Dashboard ---
+    path("login/", views.CustomLoginView.as_view(), name="login"),
+    path("signup/", views.SignupView.as_view(), name="signup"),
+    path("super-admin/dashboard/", views.SuperAdminDashboardView.as_view(), name="super_admin_dashboard"),
+
     # --- Embeddable SDK Endpoints (pk_ / sk_) ---
     path("sdk/session/", sdk_views.SdkSessionView.as_view(), name="api_sdk_session"),
     path("sdk/session/refresh/", sdk_views.SdkSessionRefreshView.as_view(), name="api_sdk_session_refresh"),
+    path("sdk/meetings/", sdk_views.SdkMeetingListView.as_view(), name="api_sdk_meeting_list"),
+    path("sdk/meetings/schedule/", sdk_views.SdkScheduleMeetingView.as_view(), name="api_sdk_meeting_schedule"),
     path("sdk/meetings/<str:meeting_id>/join/", sdk_views.SdkMeetingJoinView.as_view(), name="api_sdk_meeting_join"),
 
     # --- Meeting Management API ---

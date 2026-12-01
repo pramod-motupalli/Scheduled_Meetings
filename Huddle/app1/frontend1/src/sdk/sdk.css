@@ -276,3 +276,74 @@
   font-size: 13px;
   line-height: 1.45;
 }
+
+.huddle-schedule {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.huddle-schedule-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .huddle-schedule-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.huddle-input,
+.huddle-textarea {
+  width: 100%;
+  background: #151922;
+  color: #F3F5F8;
+  border: 1px solid #232A38;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.huddle-input:focus,
+.huddle-textarea:focus {
+  border-color: #2DD4BF;
+}
+
+.huddle-textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+
+.huddle-success-box {
+  background: rgba(45, 212, 191, 0.08);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.huddle-code-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  color: #2DD4BF;
+  background: #0C0E12;
+  border: 1px solid #232A38;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: inline-block;
+}
+
+.huddle-schedule-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}

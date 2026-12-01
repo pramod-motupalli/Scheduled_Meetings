@@ -6,7 +6,7 @@ from django.utils import timezone
 from rest_framework import permissions
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 
-from .models import ProductApiKey
+from .models import Product, ProductApiKey
 
 
 def _extract_request_origin(request) -> str:
@@ -81,23 +81,45 @@ def _verify_sdk_token_tenant_binding(request, api_key_obj: ProductApiKey):
         raise PermissionDenied("Session token does not belong to this API key's product")
 
 
+def _resolve_product_from_sdk_token(request):
+    user = getattr(request, "user", None)
+    product_id = getattr(user, "product_id", "") if user and getattr(user, "is_authenticated", False) else ""
+    if not product_id:
+        return None
+    cache_key = f"sdk_product:{product_id}"
+    product = cache.get(cache_key)
+    if product is None:
+        product = Product.objects.filter(id=product_id, status="active").first()
+        if product:
+            cache.set(cache_key, product, timeout=300)
+    return product
+
+
 class HasAPIKey(permissions.BasePermission):
     """
-    Validates X-Api-Key via O(1) HMAC lookup + Redis cache.
-    Verifies the key is active, unexpired, and belongs to an active Product.
+    Validates X-Api-Secret / X-Api-Key via O(1) HMAC lookup + Redis cache,
+    or falls back to a verified SDK session token's tenant binding (minted via sk_).
     """
 
     CACHE_TTL_SECONDS = 300
 
     def has_permission(self, request, view):
-        raw_api_key = request.headers.get("X-Api-Key")
-        if not raw_api_key:
-            raise AuthenticationFailed("X-Api-Key header is required")
+        raw_api_key = request.headers.get("X-Api-Secret") or request.headers.get("X-Api-Key")
+        if raw_api_key:
+            valid_api_key_obj = _resolve_api_key(raw_api_key, self.CACHE_TTL_SECONDS)
+            _verify_sdk_token_tenant_binding(request, valid_api_key_obj)
+            _bind_key_to_request(request, valid_api_key_obj, raw_api_key)
+            return True
 
-        valid_api_key_obj = _resolve_api_key(raw_api_key, self.CACHE_TTL_SECONDS)
-        _verify_sdk_token_tenant_binding(request, valid_api_key_obj)
-        _bind_key_to_request(request, valid_api_key_obj, raw_api_key)
-        return True
+        product = _resolve_product_from_sdk_token(request)
+        if product:
+            underlying = request._request
+            underlying.api_key_obj = None
+            underlying.api_key_product = product
+            underlying.raw_api_key = ""
+            return True
+
+        raise AuthenticationFailed("X-Api-Secret, X-Api-Key, or valid SDK session token is required")
 
 
 class HasSecretAPIKey(permissions.BasePermission):

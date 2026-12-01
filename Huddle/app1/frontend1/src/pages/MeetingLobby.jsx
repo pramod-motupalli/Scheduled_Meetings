@@ -348,9 +348,9 @@ export default function MeetingLobby() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#F8F9FB] flex flex-col items-center justify-center">
-                <RefreshCw className="animate-spin text-[#1e2b72] size-10 mb-4" />
-                <span className="text-base font-semibold text-slate-600">
+            <div className="min-h-screen bg-[#F7F8FA] flex flex-col items-center justify-center">
+                <RefreshCw className="animate-spin text-[#162B66] size-8 mb-3" />
+                <span className="text-sm font-medium text-slate-600">
                     Validating meeting link...
                 </span>
             </div>
@@ -359,22 +359,21 @@ export default function MeetingLobby() {
 
     if (isValid === false) {
         return (
-            <div className="min-h-screen bg-[#F8F9FB] flex items-center justify-center p-4">
-                <Card className="max-w-md w-full border border-red-100 shadow-xl rounded-2xl overflow-hidden bg-white">
-                    <CardContent className="p-8 text-center space-y-6">
-                        <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto text-red-500 border border-red-100">
-                            <AlertCircle className="size-8 animate-pulse" />
+            <div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center p-4">
+                <Card className="max-w-md w-full border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.04)] rounded-2xl overflow-hidden bg-white">
+                    <CardContent className="p-8 text-center space-y-5">
+                        <div className="w-12 h-12 rounded-2xl bg-red-50 flex items-center justify-center mx-auto text-red-500 border border-red-100">
+                            <AlertCircle className="size-6" />
                         </div>
-                        <div className="space-y-2">
-                            <h1 className="text-2xl font-bold text-slate-900">Invalid Meeting Link</h1>
+                        <div className="space-y-1.5">
+                            <h1 className="text-xl font-semibold text-slate-900">Invalid Meeting Link</h1>
                             <p className="text-sm text-slate-500 leading-relaxed">
-                                The meeting link you followed is invalid or has expired. Please verify
-                                with the organizer.
+                                This meeting link is invalid or has expired. Please check with the organizer.
                             </p>
                         </div>
                         <Button
                             onClick={() => navigate("/login")}
-                            className="w-full bg-[#1e2b72] hover:bg-[#152060] text-white py-3 rounded-xl font-bold transition-all duration-200"
+                            className="w-full bg-[#162B66] hover:bg-[#1E3A8A] text-white h-10 rounded-xl font-medium transition-colors cursor-pointer"
                         >
                             Return to Login
                         </Button>
@@ -394,36 +393,36 @@ export default function MeetingLobby() {
           });
 
     return (
-        <div className="min-h-screen bg-[#F8F9FB] text-slate-800 flex flex-col font-sans select-none overflow-x-hidden">
-            {/* ================= HEADER ================= */}
-            <header className="h-16 bg-white border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-8 shrink-0 z-20 shadow-sm">
-                <div className="flex items-center gap-4">
+        <div className="min-h-screen bg-[#F7F8FA] text-slate-800 flex flex-col select-none overflow-x-hidden">
+            {/* Header */}
+            <header className="h-16 bg-white border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-8 shrink-0 z-20">
+                <div className="flex items-center gap-3.5">
                     <button
                         onClick={() => navigate(-1)}
-                        className="p-2 border border-slate-200 hover:border-slate-350 rounded-xl hover:bg-slate-50 text-slate-600 hover:text-slate-800 transition-all cursor-pointer flex items-center justify-center shadow-sm"
+                        className="p-2 border border-slate-200 hover:border-slate-300 rounded-xl hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer flex items-center justify-center"
                         title="Go back"
                     >
-                        <ChevronLeft size={20} />
+                        <ChevronLeft size={18} />
                     </button>
                     <div className="leading-tight text-left">
-                        <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                        <h2 className="text-base font-semibold text-slate-900">
                             {meetingDetails?.company_name || "Huddle"}
                         </h2>
-                        <p className="text-[12px] text-slate-400 font-medium">{meetingDate}</p>
+                        <p className="text-xs text-slate-500">{meetingDate}</p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 bg-indigo-50 text-[#1e2b72] px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm">
-                    <span className="w-1.5 h-1.5 bg-[#1e2b72] rounded-full animate-ping" />
-                    <span>Lobby View</span>
+                <div className="flex items-center gap-2 bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full text-xs font-medium">
+                    <span className="w-1.5 h-1.5 bg-[#162B66] rounded-full" />
+                    <span>Pre-join Lobby</span>
                 </div>
             </header>
 
-            {/* ================= MAIN CONTENT ================= */}
-            <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-10 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-12 min-h-0">
-                {/* LEFT: PREVIEW & DEVICES */}
-                <div className="w-full max-w-2xl flex flex-col gap-4">
-                    <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl w-full aspect-video flex items-center justify-center">
+            {/* Main Content */}
+            <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-10 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-10 min-h-0">
+                {/* Left: Preview & Devices */}
+                <div className="w-full max-w-2xl flex flex-col gap-3.5">
+                    <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800/80 shadow-lg w-full aspect-video flex items-center justify-center">
                         {videoOn ? (
                             <video
                                 ref={videoRef}
@@ -476,45 +475,44 @@ export default function MeetingLobby() {
                         </div>
 
                         {/* MEDIA TOGGLE OVERLAYS */}
-                        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 bg-black/40 backdrop-blur-md border border-white/10 rounded-[20px] p-2 flex items-center gap-3 shadow-2xl">
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/55 backdrop-blur-md border border-white/10 rounded-2xl p-1.5 flex items-center gap-2 shadow-xl">
                             <button
                                 onClick={() => setMicOn(!micOn)}
-                                className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
+                                className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                                     micOn
-                                        ? "bg-white/10 text-white hover:bg-white/20 border border-white/5"
-                                        : "bg-red-500 text-white shadow-[0_2px_8px_rgba(239,68,68,0.25)] hover:bg-red-600"
+                                        ? "bg-white/10 text-white hover:bg-white/20"
+                                        : "bg-red-500 text-white hover:bg-red-600"
                                 }`}
                                 title={micOn ? "Mute microphone" : "Unmute microphone"}
                             >
-                                {micOn ? <Mic size={18} /> : <MicOff size={18} />}
+                                {micOn ? <Mic size={17} /> : <MicOff size={17} />}
                             </button>
 
                             <button
                                 onClick={() => setVideoOn(!videoOn)}
-                                className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
+                                className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                                     videoOn
-                                        ? "bg-white/10 text-white hover:bg-white/20 border border-white/5"
-                                        : "bg-red-500 text-white shadow-[0_2px_8px_rgba(239,68,68,0.25)] hover:bg-red-600"
+                                        ? "bg-white/10 text-white hover:bg-white/20"
+                                        : "bg-red-500 text-white hover:bg-red-600"
                                 }`}
                                 title={videoOn ? "Turn camera off" : "Turn camera on"}
                             >
-                                {videoOn ? <Video size={18} /> : <VideoOff size={18} />}
+                                {videoOn ? <Video size={17} /> : <VideoOff size={17} />}
                             </button>
                         </div>
                     </div>
 
-                    {/* HARDWARE DEVICE SELECTORS (MIC & CAMERA) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                        {/* 🎙️ SELECT MICROPHONE */}
+                    {/* Hardware Device Selectors */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                                <Mic size={13} className="text-[#1e2b72]" />
-                                <span>Select Microphone</span>
+                            <label className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                                <Mic size={13} className="text-[#162B66]" />
+                                <span>Microphone</span>
                             </label>
                             <select
                                 value={selectedAudioId}
                                 onChange={(e) => handleSwitchMicrophone(e.target.value)}
-                                className="w-full bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#1e2b72]/20 transition-all cursor-pointer truncate"
+                                className="w-full bg-[#F7F8FA] hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-[#162B66]/15 transition-colors cursor-pointer truncate"
                             >
                                 {audioDevices.length === 0 ? (
                                     <option value="">Default Microphone</option>
@@ -528,16 +526,15 @@ export default function MeetingLobby() {
                             </select>
                         </div>
 
-                        {/* 📹 SELECT CAMERA */}
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                                <Camera size={13} className="text-[#1e2b72]" />
-                                <span>Select Camera</span>
+                            <label className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                                <Camera size={13} className="text-[#162B66]" />
+                                <span>Camera</span>
                             </label>
                             <select
                                 value={selectedVideoId}
                                 onChange={(e) => handleSwitchCamera(e.target.value)}
-                                className="w-full bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#1e2b72]/20 transition-all cursor-pointer truncate"
+                                className="w-full bg-[#F7F8FA] hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-[#162B66]/15 transition-colors cursor-pointer truncate"
                             >
                                 {videoDevices.length === 0 ? (
                                     <option value="">Default Camera</option>
@@ -552,51 +549,51 @@ export default function MeetingLobby() {
                         </div>
                     </div>
 
-                    <p className="text-xs text-slate-500 text-center font-medium">
-                        Take a moment to adjust your camera and microphone settings before joining.
+                    <p className="text-xs text-slate-500 text-center">
+                        Check your audio and video settings before joining the room.
                     </p>
                 </div>
 
-                {/* RIGHT: DETAILS & FORM */}
+                {/* Right: Details & Join Form */}
                 <div className="w-full max-w-md shrink-0">
-                    <Card className="border border-slate-200 shadow-xl rounded-3xl overflow-hidden bg-white">
-                        <CardContent className="p-6 sm:p-8 space-y-6 text-left">
+                    <Card className="border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.04)] rounded-2xl overflow-hidden bg-white">
+                        <CardContent className="p-6 sm:p-7 space-y-5 text-left">
                             <div className="space-y-2 border-b border-slate-100 pb-5">
-                                <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider">
+                                <span className="inline-flex items-center bg-indigo-50 text-[#162B66] px-2.5 py-0.5 rounded-full text-xs font-medium">
                                     Upcoming Huddle
                                 </span>
-                                <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-2 leading-tight">
+                                <h1 className="text-xl font-semibold text-slate-900 tracking-tight leading-snug">
                                     {meetingDetails?.title || "Architecture Review"}
                                 </h1>
-                                <p className="text-xs text-slate-400 font-semibold flex items-center gap-1.5">
-                                    <span className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse" />
-                                    Start Time: {meetingDetails?.datetime || "Today"}
+                                <p className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums">
+                                    <span className="w-1.5 h-1.5 bg-[#162B66] rounded-full" />
+                                    {meetingDetails?.datetime || "Today"}
                                 </p>
                             </div>
 
                             {/* Participants avatar row */}
                             <div className="space-y-2">
-                                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-                                    Invited Participants ({meetingDetails?.participants?.length || 0})
+                                <span className="text-xs font-medium text-slate-500 block">
+                                    Invited participants ({meetingDetails?.participants?.length || 0})
                                 </span>
                                 <div className="flex items-center gap-2">
-                                    <div className="flex -space-x-2.5 overflow-hidden">
+                                    <div className="flex -space-x-2 overflow-hidden">
                                         {(meetingDetails?.participants || []).slice(0, 4).map((email, idx) => (
                                             <img
                                                 key={idx}
-                                                className="inline-block h-8 w-8 rounded-full ring-2 ring-white"
+                                                className="inline-block h-7 w-7 rounded-full ring-2 ring-white"
                                                 src={`https://i.pravatar.cc/100?u=${encodeURIComponent(email)}`}
                                                 alt={email}
                                                 title={email}
                                             />
                                         ))}
                                         {(meetingDetails?.participants || []).length > 4 && (
-                                            <div className="flex items-center justify-center h-8 w-8 rounded-full bg-slate-100 text-slate-500 ring-2 ring-white text-[11px] font-extrabold">
+                                            <div className="flex items-center justify-center h-7 w-7 rounded-full bg-slate-100 text-slate-600 ring-2 ring-white text-[11px] font-medium tabular-nums">
                                                 +{(meetingDetails?.participants || []).length - 4}
                                             </div>
                                         )}
                                     </div>
-                                    <span className="text-xs text-slate-500 font-semibold truncate max-w-50 ml-1">
+                                    <span className="text-xs text-slate-500 truncate max-w-50 ml-1">
                                         {(meetingDetails?.participants || []).slice(0, 2).join(", ")}
                                         {(meetingDetails?.participants || []).length > 2 && "..."}
                                     </span>
@@ -604,34 +601,34 @@ export default function MeetingLobby() {
                             </div>
 
                             {/* Form container */}
-                            <form onSubmit={handleJoin} className="space-y-4 pt-2">
+                            <form onSubmit={handleJoin} className="space-y-4 pt-1">
                                 {!isLoggedIn ? (
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-xs font-semibold text-slate-700">
-                                            Enter your name
+                                        <label className="text-xs font-medium text-slate-700">
+                                            Your display name
                                         </label>
                                         <Input
                                             value={name}
                                             onChange={(e) => setName(e.target.value)}
-                                            placeholder="Your name"
-                                            className="rounded-xl border-slate-200"
+                                            placeholder="Enter your name"
+                                            className="rounded-xl border-slate-200 h-10 text-sm focus:border-[#162B66]"
                                         />
                                     </div>
                                 ) : (
-                                    <div className="p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl">
-                                        <p className="text-xs text-indigo-800">
-                                            You are logged in as{" "}
-                                            <span className="font-extrabold">{loggedInName}</span>.{" "}
+                                    <div className="p-3 bg-[#F7F8FA] border border-slate-200/70 rounded-xl">
+                                        <p className="text-xs text-slate-600 leading-relaxed">
+                                            Signed in as{" "}
+                                            <span className="font-semibold text-slate-900">{loggedInName}</span>.{" "}
                                             {isHost
-                                                ? "You will bypass name registration and enter as the host."
-                                                : "You will bypass name registration and enter as the user."}
+                                                ? "You will join as the host."
+                                                : "You will join as a participant."}
                                         </p>
                                     </div>
                                 )}
 
                                 <Button
                                     type="submit"
-                                    className="w-full bg-[#1e2b72] hover:bg-[#152060] text-white py-3 rounded-xl font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 h-12 cursor-pointer flex items-center justify-center gap-2"
+                                    className="w-full bg-[#162B66] hover:bg-[#1E3A8A] text-white rounded-xl font-medium h-11 transition-colors cursor-pointer flex items-center justify-center gap-2 text-sm"
                                 >
                                     Join Room
                                 </Button>

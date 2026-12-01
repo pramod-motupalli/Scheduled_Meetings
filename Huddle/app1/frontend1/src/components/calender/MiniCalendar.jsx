@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 const defaultHighlights = [
-  { label: "Client Sync",     time: "14:00 - 15:30", color: "bg-blue-500" },
+  { label: "Client Sync",     time: "14:00 - 15:30", color: "bg-[#162B66]" },
   { label: "Project Review",  time: "15:45 - 17:00", color: "bg-indigo-500" },
   { label: "Team Standup",    time: "09:00 - 09:15", color: "bg-sky-500" },
-  { label: "Design Critique", time: "11:00 - 12:30", color: "bg-violet-500" },
+  { label: "Design Critique", time: "11:00 - 12:30", color: "bg-slate-400" },
 ];
 
 function getDaysInMonth(year, month) {
@@ -20,35 +20,39 @@ function getFirstDayOfMonth(year, month) {
 
 function getDayClasses(day, isToday, isSelected) {
   if (!day) return "invisible";
-  
-  const baseClasses = "h-8 w-8 mx-auto rounded-full text-sm flex items-center justify-center transition-all duration-200 cursor-pointer";
-  
+
+  const baseClasses =
+    "h-8 w-8 mx-auto rounded-lg text-xs tabular-nums flex items-center justify-center transition-colors cursor-pointer";
+
   if (isToday) {
-    return `${baseClasses} bg-[#1e2b72] text-white font-bold shadow-[0_2px_8px_rgba(30,43,114,0.3)] hover:scale-105`;
+    return `${baseClasses} bg-[#162B66] text-white font-semibold`;
   }
-  
+
   if (isSelected && !isToday) {
-    return `${baseClasses} bg-blue-100 text-[#1e2b72] font-semibold hover:scale-105`;
+    return `${baseClasses} bg-indigo-50 text-[#162B66] font-semibold`;
   }
-  
-  return `${baseClasses} hover:bg-gray-100 hover:scale-110 active:scale-95 text-gray-700`;
+
+  return `${baseClasses} hover:bg-slate-100 text-slate-700`;
 }
 
 function TodayHighlights({ highlights }) {
   if (!highlights || highlights.length === 0) return null;
 
   return (
-    <div className="mt-4">
-      <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-3">
-        Today's Highlights
+    <div className="mt-5 pt-4 border-t border-slate-100">
+      <p className="text-xs font-medium text-slate-500 mb-3">
+        Today&apos;s schedule
       </p>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         {highlights.map((h) => (
-          <div key={h.label} className="flex items-start gap-3 p-2 rounded-xl border border-transparent hover:border-gray-100 hover:bg-gray-50/50 hover:translate-x-1 hover:shadow-[0_2px_8px_rgba(0,0,0,0.01)] transition-all duration-300 cursor-pointer group">
-            <div className={`w-1 rounded-full ${h.color} mt-0.5 self-stretch min-h-[2rem] transition-all duration-300 group-hover:scale-y-105`} />
-            <div>
-              <p className="text-sm font-semibold text-gray-800 transition-colors duration-200 group-hover:text-blue-700">{h.label}</p>
-              <p className="text-xs text-gray-400 mt-0.5">{h.time}</p>
+          <div
+            key={h.label}
+            className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+          >
+            <div className={`w-1 rounded-full ${h.color} self-stretch min-h-[1.75rem]`} />
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-800 truncate">{h.label}</p>
+              <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">{h.time}</p>
             </div>
           </div>
         ))}
@@ -67,7 +71,9 @@ export default function MiniCalendar({ highlights = defaultHighlights }) {
 
   const daysInMonth = getDaysInMonth(current.year, current.month);
   const firstDay = getFirstDayOfMonth(current.year, current.month);
-  const monthName = new Date(current.year, current.month).toLocaleString("default", { month: "long" });
+  const monthName = new Date(current.year, current.month).toLocaleString("default", {
+    month: "long",
+  });
 
   const cells = [
     ...Array(firstDay).fill(null),
@@ -94,22 +100,32 @@ export default function MiniCalendar({ highlights = defaultHighlights }) {
     current.year === today.getFullYear();
 
   return (
-    <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+    <div className="bg-white rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] border border-slate-200/80">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="font-bold text-gray-900">{monthName} {current.year}</h3>
+        <h3 className="text-sm font-semibold text-slate-900 tabular-nums">
+          {monthName} {current.year}
+        </h3>
         <div className="flex gap-1">
-          <button onClick={prevMonth} className="p-1 hover:bg-gray-100 rounded-lg">
-            <ChevronLeft className="w-4 h-4 text-gray-500" />
+          <button
+            onClick={prevMonth}
+            aria-label="Previous month"
+            className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 text-slate-500" />
           </button>
-          <button onClick={nextMonth} className="p-1 hover:bg-gray-100 rounded-lg">
-            <ChevronRight className="w-4 h-4 text-gray-500" />
+          <button
+            onClick={nextMonth}
+            aria-label="Next month"
+            className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4 text-slate-500" />
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-7 mb-2">
+      <div className="grid grid-cols-7 mb-1.5">
         {DAYS.map((d) => (
-          <div key={d} className="text-center text-xs font-semibold text-gray-400 py-1">
+          <div key={d} className="text-center text-[11px] font-medium text-slate-400 py-1">
             {d}
           </div>
         ))}
