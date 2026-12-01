@@ -1,16 +1,19 @@
 from dataclasses import dataclass, field
 from rest_framework import authentication
-from backend.jwt_utils import decode_auth_jwt
+from backend.jwt_utils import decode_auth_jwt, decode_sdk_session_token
 
 
 @dataclass
 class AuthenticatedJWTUser:
-    """Stateless principal representing an authenticated user from auth-service."""
+    """Stateless principal representing an authenticated user from auth-service or SDK session."""
 
     email: str
     username: str
     name: str = ""
     user_id: str = ""
+    product_id: str = ""
+    external_user_id: str = ""
+    role: str = "participant"
     claims: dict = field(default_factory=dict)
 
     @property
@@ -38,7 +41,7 @@ class AuthenticatedJWTUser:
 
 
 class MicroserviceJWTAuthentication(authentication.BaseAuthentication):
-    """Validates Bearer JWTs issued by auth-service without DB user coupling."""
+    """Validates Bearer JWTs from either SDK Session Tokens or auth-service."""
 
     def authenticate(self, request):
         auth_header = request.headers.get("Authorization")
@@ -46,7 +49,9 @@ class MicroserviceJWTAuthentication(authentication.BaseAuthentication):
             return None
 
         token = auth_header.split(" ", 1)[1].strip()
-        payload = decode_auth_jwt(token)
+        payload = decode_sdk_session_token(token)
+        if not payload:
+            payload = decode_auth_jwt(token)
         if not payload:
             return None
 
@@ -63,6 +68,9 @@ class MicroserviceJWTAuthentication(authentication.BaseAuthentication):
             username=username,
             name=name,
             user_id=user_id,
+            product_id=str(payload.get("product_id") or ""),
+            external_user_id=str(payload.get("external_user_id") or ""),
+            role=str(payload.get("role") or "participant"),
             claims=payload,
         )
         return (user, token)

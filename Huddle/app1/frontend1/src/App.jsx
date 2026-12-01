@@ -17,10 +17,6 @@ import AuthReturn from "./pages/AuthReturn";
 import ThankYou from "./pages/ThankYou";
 import MeetingRoom from "./components/MeetingRoom";
 
-// Layout Components
-import Sidebar from "@/components/layout/Sidebar";
-import TopBar from "@/components/layout/TopBar";
-
 // Feature Components
 import HuddlePage from "@/components/huddle/HuddlePage";
 import ChatWindow from "@/components/chat/ChatWindow";
@@ -93,15 +89,9 @@ const ProtectedRoute = ({ children }) => {
    Shared Dashboard Layout
 ----------------------------- */
 const DashboardLayout = ({ children, bg = "bg-gray-100" }) => (
-  <div className={`flex h-screen overflow-hidden ${bg}`}>
-    <Sidebar />
-
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <TopBar />
-
-      <div className="flex-1 overflow-hidden">
-        {children}
-      </div>
+  <div className={`flex h-screen flex-col overflow-hidden ${bg}`}>
+    <div className="flex-1 overflow-hidden">
+      {children}
     </div>
   </div>
 );

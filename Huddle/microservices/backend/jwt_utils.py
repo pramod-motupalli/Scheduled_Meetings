@@ -99,3 +99,49 @@ def decode_auth_jwt(token):
         return decode_jwt(token, auth_hs_secret)
 
     return None
+
+
+def mint_sdk_session_token(
+    product_id: str,
+    user_id: str,
+    external_user_id: str,
+    email: str,
+    name: str = "",
+    role: str = "participant",
+    meeting_code: str = "",
+    ttl_seconds: int = 900,
+) -> dict:
+    """Mint a short-lived scoped JWT for the embeddable <script> SDK."""
+    now = int(time.time())
+    ttl = max(60, min(int(ttl_seconds), 3600))
+    exp = now + ttl
+    secret = getattr(settings, "SDK_JWT_SECRET", "") or settings.SECRET_KEY
+    payload = {
+        "iss": "huddle-ms",
+        "aud": "huddle-sdk",
+        "product_id": str(product_id),
+        "sub": str(user_id),
+        "user_id": str(user_id),
+        "external_user_id": str(external_user_id),
+        "email": email,
+        "name": name or email.split("@")[0],
+        "role": role or "participant",
+        "meeting_code": meeting_code or "",
+        "iat": now,
+        "exp": exp,
+    }
+    token = encode_jwt(payload, secret)
+    return {"session_token": token, "expires_at": exp, "expires_in": ttl}
+
+
+def decode_sdk_session_token(token: str):
+    """Verify an SDK session JWT minted by mint_sdk_session_token."""
+    secret = getattr(settings, "SDK_JWT_SECRET", "") or settings.SECRET_KEY
+    payload = decode_jwt(token, secret)
+    if not payload:
+        return None
+    if payload.get("iss") != "huddle-ms" or payload.get("aud") != "huddle-sdk":
+        return None
+    if not payload.get("product_id") or not payload.get("email"):
+        return None
+    return payload

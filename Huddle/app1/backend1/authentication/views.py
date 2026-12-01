@@ -155,3 +155,44 @@ class PasswordResetConfirmView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({"message": "Password has been reset successfully."}, status=status.HTTP_200_OK)
+
+
+class HuddleSdkTokenView(APIView):
+    """
+    Exchanges the authenticated host user for a short-lived Huddle SDK session_token
+    using the server-only HUDDLE_SECRET_KEY (sk_...).
+    """
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        import requests as http_requests
+
+        secret_key = getattr(settings, "HUDDLE_SECRET_KEY", "")
+        ms_url = getattr(settings, "HUDDLE_MICROSERVICE_URL", "http://127.0.0.1:8000").rstrip("/")
+        if not secret_key:
+            return Response(
+                {"detail": "HUDDLE_SECRET_KEY is not configured on host backend."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        user = request.user
+        payload = {
+            "external_user_id": str(user.id),
+            "email": user.email,
+            "name": getattr(user, "name", "") or user.username,
+            "role": request.data.get("role", "participant"),
+            "meeting_code": request.data.get("meeting_code", ""),
+        }
+        try:
+            resp = http_requests.post(
+                f"{ms_url}/api/v1/sdk/session/",
+                json=payload,
+                headers={"X-Api-Secret": secret_key, "Content-Type": "application/json"},
+                timeout=5,
+            )
+            return Response(resp.json(), status=resp.status_code)
+        except http_requests.RequestException as exc:
+            return Response(
+                {"detail": f"Failed to reach Huddle microservice: {exc}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )

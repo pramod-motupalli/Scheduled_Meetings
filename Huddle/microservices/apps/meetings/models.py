@@ -7,6 +7,8 @@ class Product(models.Model):
     slug = models.CharField(max_length=255, unique=True)
     status = models.CharField(max_length=50)
     webhook_url = models.TextField(blank=True, null=True)
+    webhook_secret = models.CharField(max_length=255, blank=True, default="")
+    allowed_origins = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -18,8 +20,18 @@ class Product(models.Model):
 
 
 class ProductApiKey(models.Model):
+    KEY_TYPE_PUBLIC = "public"
+    KEY_TYPE_SECRET = "secret"
+    KEY_TYPE_CHOICES = [
+        (KEY_TYPE_PUBLIC, "Public"),
+        (KEY_TYPE_SECRET, "Secret"),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='api_keys')
+    key_type = models.CharField(max_length=16, choices=KEY_TYPE_CHOICES, default=KEY_TYPE_SECRET, db_index=True)
+    pair_id = models.UUIDField(null=True, blank=True, db_index=True)
+    scopes = models.JSONField(default=list, blank=True)
     key_prefix = models.CharField(max_length=16, db_index=True, blank=True, default="")
     key_lookup_hash = models.CharField(max_length=64, db_index=True, blank=True, default="")
     api_key_hash = models.TextField()

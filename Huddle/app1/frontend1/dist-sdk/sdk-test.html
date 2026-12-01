@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Huddle &lt;script&gt; SDK Test Host</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      padding: 28px;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    p.sub { margin: 0 0 16px; color: #475569; font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+    input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button {
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    button.teal {
+      background: #0d9488;
+      color: #fff;
+      border-color: #0d9488;
+    }
+    #huddle-inline-container {
+      height: 540px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 14px;
+      overflow: hidden;
+    }
+    #event-log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      max-height: 160px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <h1>Huddle &lt;script&gt; SDK Test Host</h1>
+      <p class="sub">Simulates a third-party website embedding <code>huddle.iife.js</code> with a Public Key (<code>pk_...</code>) and a backend-minted Session Token.</p>
+
+      <div class="grid">
+        <div>
+          <label for="publicKey">Public Key (pk_...)</label>
+          <input id="publicKey" placeholder="pk_live_..." />
+        </div>
+        <div>
+          <label for="meetingCode">Meeting Code or UUID</label>
+          <input id="meetingCode" placeholder="abc-defg-hij" />
+        </div>
+        <div>
+          <label for="apiBaseUrl">Microservice Base URL</label>
+          <input id="apiBaseUrl" value="http://127.0.0.1:8000" />
+        </div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <label for="sessionToken">Session Token (from POST /api/auth/huddle-token/ or /api/v1/sdk/session/)</label>
+        <input id="sessionToken" placeholder="eyJ..." />
+      </div>
+
+      <div class="grid" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+        <div>
+          <label for="authUrl">Host Backend URL (optional helper)</label>
+          <input id="authUrl" value="http://127.0.0.1:5000" />
+        </div>
+        <div>
+          <label for="loginEmail">Host User Email</label>
+          <input id="loginEmail" placeholder="user@example.com" />
+        </div>
+        <div>
+          <label for="loginPassword">Host User Password</label>
+          <input id="loginPassword" type="password" placeholder="••••••••" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="btnFetchToken">1. Login &amp; Fetch Session Token</button>
+        <button type="button" class="primary" id="btnOpenModal">2a. Open Modal (Huddle.open)</button>
+        <button type="button" class="teal" id="btnMountInline">2b. Mount Inline (Huddle.mount)</button>
+        <button type="button" id="btnDestroy">Destroy Widget</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <label>Inline Mount Container (<code>#huddle-inline-container</code>)</label>
+      <div id="huddle-inline-container">Click "Mount Inline" to render Huddle here.</div>
+    </div>
+
+    <div class="panel">
+      <label>SDK Event Log</label>
+      <div id="event-log">Waiting for SDK events...</div>
+    </div>
+  </div>
+
+  <!-- Load the compiled IIFE bundle -->
+  <script src="/sdk/huddle.iife.js"></script>
+  <script>
+    const logEl = document.getElementById("event-log");
+    let huddleInstance = null;
+
+    function log(msg, data) {
+      const line = `[${new Date().toLocaleTimeString()}] ${msg}` + (data ? " " + JSON.stringify(data) : "");
+      logEl.textContent = line + "\n" + logEl.textContent;
+    }
+
+    function getSdk() {
+      const publicKey = document.getElementById("publicKey").value.trim();
+      const sessionToken = document.getElementById("sessionToken").value.trim();
+      const apiBaseUrl = document.getElementById("apiBaseUrl").value.trim();
+
+      if (!window.Huddle || !window.Huddle.init) {
+        throw new Error("window.Huddle is not loaded. Run 'npm run build:sdk' first.");
+      }
+
+      huddleInstance = window.Huddle.init({
+        publicKey,
+        sessionToken,
+        apiBaseUrl,
+        onEvent: (evt) => log("SDK Event:", evt),
+      });
+      return huddleInstance;
+    }
+
+    document.getElementById("btnFetchToken").addEventListener("click", async () => {
+      try {
+        const authUrl = document.getElementById("authUrl").value.trim().replace(/\/$/, "");
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value;
+        const meetingCode = document.getElementById("meetingCode").value.trim();
+
+        const loginRes = await fetch(`${authUrl}/api/auth/login/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const loginData = await loginRes.json();
+        if (!loginRes.ok) throw new Error(loginData.detail || "Login failed");
+
+        const tokenRes = await fetch(`${authUrl}/api/auth/huddle-token/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${loginData.token}`,
+          },
+          body: JSON.stringify({ meeting_code: meetingCode }),
+        });
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok) throw new Error(tokenData.detail || tokenData.error || "Failed to mint session_token");
+
+        document.getElementById("sessionToken").value = tokenData.session_token;
+        log("Fetched session_token for", tokenData.user);
+      } catch (err) {
+        log("ERROR:", { message: err.message });
+        alert(err.message);
+      }
+    });
+
+    document.getElementById("btnOpenModal").addEventListener("click", () => {
+      try {
+        const meetingCode = document.getElementById("meetingCode").value.trim();
+        getSdk().open({ meetingCode });
+        log("Opened modal for", { meetingCode });
+      } catch (err) {
+        log("ERROR:", { message: err.message });
+        alert(err.message);
+      }
+    });
+
+    document.getElementById("btnMountInline").addEventListener("click", () => {
+      try {
+        const meetingCode = document.getElementById("meetingCode").value.trim();
+        document.getElementById("huddle-inline-container").innerHTML = "";
+        getSdk().mount("#huddle-inline-container", { meetingCode });
+        log("Mounted inline for", { meetingCode });
+      } catch (err) {
+        log("ERROR:", { message: err.message });
+        alert(err.message);
+      }
+    });
+
+    document.getElementById("btnDestroy").addEventListener("click", () => {
+      if (huddleInstance) {
+        huddleInstance.destroy();
+        log("Destroyed widget");
+      }
+    });
+  </script>
+</body>
+</html>

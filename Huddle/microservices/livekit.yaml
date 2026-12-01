@@ -1,9 +1,5 @@
 port: 7880
 
-# The node_ip is REQUIRED for local development so the browser knows where to send WebRTC video traffic.
-# If you are testing on your phone/other devices, change this to your computer's Wi-Fi IP (e.g. 192.168.0.123)
-node_ip: 192.168.0.132
-
 keys:
   devkey: secret
 
@@ -11,3 +7,4 @@ rtc:
   tcp_port: 7881
   port_range_start: 50000
   port_range_end: 50100
+  use_external_ip: false

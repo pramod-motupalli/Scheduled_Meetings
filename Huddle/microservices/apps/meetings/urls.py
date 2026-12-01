@@ -1,8 +1,14 @@
 from django.urls import path
 from . import views
 from . import MeetingViews as meeting_views
+from . import sdk_views
 
 urlpatterns = [
+    # --- Embeddable SDK Endpoints (pk_ / sk_) ---
+    path("sdk/session/", sdk_views.SdkSessionView.as_view(), name="api_sdk_session"),
+    path("sdk/session/refresh/", sdk_views.SdkSessionRefreshView.as_view(), name="api_sdk_session_refresh"),
+    path("sdk/meetings/<str:meeting_id>/join/", sdk_views.SdkMeetingJoinView.as_view(), name="api_sdk_meeting_join"),
+
     # --- Meeting Management API ---
     path("meeting/schedule/", meeting_views.ScheduleMeetingView.as_view(), name="api_schedule_meeting"),
     path("meetings/", meeting_views.ListMeetingsView.as_view(), name="api_list_meetings"),

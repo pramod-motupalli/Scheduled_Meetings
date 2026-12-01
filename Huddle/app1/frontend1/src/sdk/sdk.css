@@ -1,0 +1,278 @@
+/* Scoped stylesheet injected directly into the Huddle Shadow DOM */
+:host {
+  all: initial;
+  font-family: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #F3F5F8;
+  -webkit-font-smoothing: antialiased;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+.huddle-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483640;
+  background: rgba(8, 10, 14, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.huddle-shell {
+  width: 100%;
+  background: #0C0E12;
+  color: #F3F5F8;
+  border: 1px solid #232A38;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: huddleReveal 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.huddle-shell--modal {
+  max-width: 800px;
+}
+
+.huddle-shell--stage {
+  max-width: 1120px;
+  height: min(86vh, 720px);
+}
+
+.huddle-shell--inline {
+  width: 100%;
+  height: 100%;
+  min-height: 520px;
+}
+
+@keyframes huddleReveal {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .huddle-shell { animation: none; }
+}
+
+.huddle-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #232A38;
+  background: #0C0E12;
+}
+
+.huddle-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.huddle-meta {
+  font-size: 12px;
+  color: #94A3B8;
+  font-variant-numeric: tabular-nums;
+}
+
+.huddle-close {
+  background: transparent;
+  border: 1px solid #232A38;
+  color: #F3F5F8;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.huddle-close:hover {
+  background: #151922;
+}
+
+.huddle-lobby {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 20px;
+  padding: 20px;
+}
+
+@media (max-width: 680px) {
+  .huddle-lobby {
+    grid-template-columns: 1fr;
+  }
+}
+
+.huddle-preview {
+  position: relative;
+  background: #151922;
+  border: 1px solid #232A38;
+  border-radius: 10px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.huddle-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.huddle-preview-controls {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  background: rgba(21, 25, 34, 0.92);
+  border: 1px solid #232A38;
+  padding: 6px;
+  border-radius: 999px;
+}
+
+.huddle-controls-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.huddle-field-label {
+  display: block;
+  font-size: 12px;
+  color: #94A3B8;
+  margin-bottom: 6px;
+}
+
+.huddle-select {
+  width: 100%;
+  background: #151922;
+  color: #F3F5F8;
+  border: 1px solid #232A38;
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-size: 13px;
+}
+
+.huddle-btn {
+  border: 1px solid #232A38;
+  background: #151922;
+  color: #F3F5F8;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.huddle-btn:hover {
+  border-color: #384256;
+}
+
+.huddle-btn--primary {
+  background: #2DD4BF;
+  color: #0C0E12;
+  border-color: #2DD4BF;
+  font-weight: 600;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 10px;
+}
+
+.huddle-btn--primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.huddle-btn--danger {
+  background: #EF4444;
+  border-color: #EF4444;
+  color: #F3F5F8;
+}
+
+.huddle-btn--active {
+  border-color: #2DD4BF;
+  color: #2DD4BF;
+}
+
+.huddle-stage {
+  position: relative;
+  flex: 1;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  align-content: center;
+}
+
+.huddle-tile {
+  position: relative;
+  background: #151922;
+  border: 1px solid #232A38;
+  border-radius: 10px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.huddle-tile--speaking {
+  border-color: #2DD4BF;
+  box-shadow: 0 0 0 1px #2DD4BF;
+}
+
+.huddle-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.huddle-tile-name {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  font-size: 12px;
+  background: rgba(12, 14, 18, 0.78);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.huddle-dock-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px 16px 14px;
+}
+
+.huddle-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(21, 25, 34, 0.92);
+  border: 1px solid #232A38;
+  padding: 7px 10px;
+  border-radius: 999px;
+}
+
+.huddle-error {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #FCA5A5;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}

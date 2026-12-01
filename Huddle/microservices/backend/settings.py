@@ -6,9 +6,9 @@ from decouple import config
 
 env = os.getenv('DJANGO_ENV', 'local')
 if env == 'production':
-    load_dotenv('.env.production', override=True)
+    load_dotenv('.env.production', override=False)
 else:
-    load_dotenv('.env.local', override=True)
+    load_dotenv('.env.local', override=False)
 
 # Always load .env as fallback
 load_dotenv('.env', override=False)
@@ -25,6 +25,7 @@ AUTH_JWT_SECRET = os.getenv('AUTH_JWT_SECRET', '')
 AUTH_JWKS_URL = os.getenv('AUTH_JWKS_URL', 'http://127.0.0.1:5000/.well-known/jwks.json')
 JWT_PUBLIC_KEY = os.getenv('JWT_PUBLIC_KEY', '')
 API_KEY_HMAC_SECRET = os.getenv('API_KEY_HMAC_SECRET', SECRET_KEY)
+SDK_JWT_SECRET = os.getenv('SDK_JWT_SECRET', SECRET_KEY)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
@@ -145,7 +146,7 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # CORS configuration
 from corsheaders.defaults import default_headers
-CORS_ALLOW_HEADERS = list(default_headers) + ["x-api-key"]
+CORS_ALLOW_HEADERS = list(default_headers) + ["x-api-key", "x-api-secret"]
 # Allow specific origins (frontend, backend1, microservices) and ngrok URLs if provided
 CORS_ALLOWED_ORIGINS = [
     os.getenv('NGROK_FRONTEND_URL', ''),
@@ -183,10 +184,12 @@ REST_FRAMEWORK = {
 
 # Realtime Channels & Cache (Strictly Redis / Memurai, with In-Memory fallback for local dev)
 import socket
-if os.getenv("DOCKER_ENV"):
+if os.getenv("REDIS_URL"):
+    redis_url = os.getenv("REDIS_URL")
+elif os.getenv("DOCKER_ENV"):
     redis_url = "redis://redis-cache:6379/0"
 else:
-    redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/1")
+    redis_url = "redis://127.0.0.1:6379/1"
 
 def _check_redis_connection(url):
     try:

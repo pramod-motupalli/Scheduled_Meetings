@@ -6,7 +6,7 @@ from corsheaders.defaults import default_headers
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-load_dotenv(BASE_DIR / '.env', override=True)
+load_dotenv(BASE_DIR / '.env', override=False)
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "x-api-key",
@@ -163,3 +163,7 @@ SIMPLE_JWT = {
 }
 
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Huddle Microservice S2S Integration (used to mint short-lived SDK session tokens)
+HUDDLE_MICROSERVICE_URL = os.getenv('HUDDLE_MICROSERVICE_URL', 'http://127.0.0.1:8000')
+HUDDLE_SECRET_KEY = os.getenv('HUDDLE_SECRET_KEY', '')

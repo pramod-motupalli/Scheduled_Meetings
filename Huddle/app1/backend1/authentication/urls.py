@@ -11,4 +11,5 @@ urlpatterns = [
     path('password-reset/', PasswordResetRequestView.as_view(), name='password_reset_request'),
     path('password-reset/confirm/', PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('huddle-token/', HuddleSdkTokenView.as_view(), name='huddle_sdk_token'),
 ]

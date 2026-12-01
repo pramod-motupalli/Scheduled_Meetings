@@ -8,6 +8,7 @@
     "dev": "vite",
     "dev:prod": "vite --mode production",
     "build": "vite build",
+    "build:sdk": "vite build --config vite.config.sdk.js && node -e \"const fs=require('fs');fs.mkdirSync('public/sdk',{recursive:true});fs.copyFileSync('dist-sdk/huddle.iife.js','public/sdk/huddle.iife.js');\"",
     "lint": "eslint .",
     "preview": "vite preview"
   },

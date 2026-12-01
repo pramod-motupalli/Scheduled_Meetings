@@ -50,13 +50,11 @@ server {
     }
 
     # Meeting & Realtime Service REST routes
-    # Injects internal tenant API key if client didn't supply one
+    # Pass client X-Api-Key (pk_...) or server X-Api-Secret (sk_...) explicitly without spoofing
     location /api/ {
-        set $api_key $http_x_api_key;
-        if ($api_key = "") {
-            set $api_key "${INTERNAL_X_API_KEY}";
-        }
-        proxy_set_header X-Api-Key $api_key;
+        proxy_set_header X-Api-Key $http_x_api_key;
+        proxy_set_header X-Api-Secret $http_x_api_secret;
+        proxy_set_header Origin $http_origin;
         proxy_pass http://meeting_service;
     }
 
