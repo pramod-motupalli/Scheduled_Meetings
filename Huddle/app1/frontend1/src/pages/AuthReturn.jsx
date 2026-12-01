@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
 export default function AuthReturn() {
@@ -21,7 +21,7 @@ export default function AuthReturn() {
         
         // Fallback to dashboard if no redirect is specified
         navigate("/dashboard");
-    }, [navigate]);
+    }, [navigate, location.search]);
 
     return (
         <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center">

@@ -1,5 +1,5 @@
-import React, { useMemo, useState, useEffect, useRef } from "react";
-import { Monitor, X, MicOff, Pin, PinOff, Presentation, Users } from "lucide-react";
+import { useMemo, useState, useEffect, useRef } from "react";
+import { X, MicOff, Pin, PinOff, Presentation, Users } from "lucide-react";
 import { ParticipantVideo } from "./VideoStage.jsx";
 
 // Theme generator for participant avatar circles when video is off
@@ -72,12 +72,15 @@ export const ScreenShareModule = ({
         return () => observer.disconnect();
     }, []);
 
-    // When screen sharing status changes, default to auto-pinned
-    useEffect(() => {
-        if (isScreenSharing) {
-            setIsPresentationPinned(true);
-        }
-    }, [isScreenSharing, screenSharer?.user_id]);
+    // Track previous sharer to auto-pin when screen sharing starts
+    const [pinnedSharerKey, setPinnedSharerKey] = useState(null);
+    const currentSharerKey = isScreenSharing ? (screenSharer?.user_id || "local") : null;
+    if (currentSharerKey && currentSharerKey !== pinnedSharerKey) {
+        setPinnedSharerKey(currentSharerKey);
+        setIsPresentationPinned(true);
+    } else if (!currentSharerKey && pinnedSharerKey !== null) {
+        setPinnedSharerKey(null);
+    }
 
     const getSharerLabel = () => {
         if (!screenSharer) return "";
@@ -166,8 +169,8 @@ export const ScreenShareModule = ({
     const totalItems = 1 + filmstripParticipants.length;
 
     const { unpinnedCols, unpinnedCardWidth, unpinnedCardHeight, unpinnedGap } = useMemo(() => {
-        let targetCols = 1;
-        let targetRows = 1;
+        let targetCols;
+        let targetRows;
 
         if (totalItems <= 1) { targetCols = 1; targetRows = 1; }
         else if (totalItems === 2) { targetCols = 2; targetRows = 1; }

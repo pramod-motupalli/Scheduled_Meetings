@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 
 // Helper to detect mobile devices
 const isMobileDevice = () => /Android|iPhone|iPad|iPod|WebOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-import axios from "axios";
 import { microserviceApi } from "../../services/api.js";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
@@ -58,12 +57,10 @@ const getSimulatedBotRoster = (count) => {
 const Meeting = () => {
     const [showHandRaise, setShowHandRaise] = useState(false);
     const [showParticipants, setShowParticipants] = useState(false);
-    const [isAddParticipantOpen, setIsAddParticipantOpen] = useState(false); // kept for compat
     const [showAddParticipant, setShowAddParticipant] = useState(false);
     const [showParticipantsGrid, setShowParticipantsGrid] = useState(false);
     const [showMenuPage, setShowMenuPage] = useState(false);
     const [activeMenu, setActiveMenu] = useState("assistance");
-    const [transcriptionEnabled, setTranscriptionEnabled] = useState(true);
 
     const [floatingReactions, setFloatingReactions] = useState([]);
     const [activeReactions, setActiveReactions] = useState({});
@@ -92,17 +89,11 @@ const Meeting = () => {
     const [isHandRaised, setIsHandRaised] = useState(false);
     const [handRaisedUsers, setHandRaisedUsers] = useState({});
     const handRaiseMembers = Object.values(handRaisedUsers);
-    const handRaiseCount = Object.keys(handRaisedUsers).length;
     const [liveHandRaiseCount, setLiveHandRaiseCount] = useState(0);
     const [handRaiseNotifications, setHandRaiseNotifications] = useState([]);
     const handRaiseTimers = useRef({});
     const participantWsRef = useRef(null);
 
-    const [message, setMessage] = useState("");
-    const [chatMessages, setChatMessages] = useState([
-        { sender: "Rahul", text: "Can we start the demo?" },
-        { sender: "Anika", text: "Sharing the screen now." },
-    ]);
     const [chatToasts, setChatToasts] = useState([]);
 
     const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -110,13 +101,10 @@ const Meeting = () => {
     const [activeSpeakers, setActiveSpeakers] = useState([]);
     const [localConnectionQuality, setLocalConnectionQuality] = useState(null);
 
+    const isChatOpen = showMenuPage && activeMenu === "chat";
     useEffect(() => {
-        const isOpen = showMenuPage && activeMenu === "chat";
-        isChatOpenRef.current = isOpen;
-        if (isOpen) {
-            setUnreadChatCount(0);
-        }
-    }, [showMenuPage, activeMenu]);
+        isChatOpenRef.current = isChatOpen;
+    }, [isChatOpen]);
 
     const playBubbleSound = () => {
         try {
@@ -230,7 +218,6 @@ const Meeting = () => {
     }, [company, api_key, meetingId]);
 
 
-    const meetingLink = meetingId;
     const API_URL = `${apiBaseUrl}/api/meetings`;
 
     const [livekitToken, setLivekitToken] = useState("");
@@ -274,15 +261,16 @@ const Meeting = () => {
         fetchToken();
     }, [meetingId]);
 
+    const [roomParticipants] = useState([
+        { userId, name: displayName, isSelf: true },
+    ]);
+    const roomParticipantsRef = useRef([]);
+
     useEffect(() => {
-        setRoomParticipants(prev => {
-            const selfExists = prev.some(p => p.isSelf);
-            if (selfExists) {
-                return prev.map(p => p.isSelf ? { ...p, userId, name: displayName } : p);
-            }
-            return [{ userId, name: displayName, isSelf: true }, ...prev];
-        });
-    }, [userId, displayName]);
+        roomParticipantsRef.current = roomParticipants.map((p) =>
+            p.isSelf ? { ...p, userId, name: displayName } : p
+        );
+    }, [roomParticipants, userId, displayName]);
 
     // Camera/Mic and LiveKit refs
     const localVideoRef = useRef(null);
@@ -375,7 +363,9 @@ const Meeting = () => {
                 action: "mute",
                 target_identity: targetUserId,
             }).catch(() => {});
-        } catch (e) {}
+        } catch {
+            // Ignore synchronous dispatch errors
+        }
 
         toast.success(`Muted ${targetName || "participant"}`);
     };
@@ -405,7 +395,9 @@ const Meeting = () => {
     const broadcastBotCount = (targetCount) => {
         try {
             localStorage.setItem(`huddle_simulated_bots_${meetingId}`, String(targetCount));
-        } catch (e) {}
+        } catch {
+            // Ignore storage errors
+        }
 
         if (participantWsRef.current && participantWsRef.current.readyState === WebSocket.OPEN) {
             participantWsRef.current.send(
@@ -477,29 +469,16 @@ const Meeting = () => {
         return () => clearInterval(interval);
     }, [simulatedBots]);
 
-    const allLiveParticipants = useMemo(() => {
+    const allLiveParticipants = (() => {
         const map = new Map();
-        (liveParticipants || []).forEach((p) => map.set(p.user_id, p));
+        liveParticipants.forEach((p) => map.set(p.user_id, p));
         simulatedBots.forEach((b) => {
             if (!map.has(b.user_id)) {
                 map.set(b.user_id, b);
             }
         });
         return Array.from(map.values());
-    }, [liveParticipants, simulatedBots]);
-
-
-
-    const [isWebRtcReady, setIsWebRtcReady] = useState(false);
-
-    const [roomParticipants, setRoomParticipants] = useState([
-        { userId, name: displayName, isSelf: true },
-    ]);
-    const roomParticipantsRef = useRef([]);
-
-    useEffect(() => {
-        roomParticipantsRef.current = roomParticipants;
-    }, [roomParticipants]);
+    })();
 
     const remoteStreamsRef = useRef({}); // { participantIdentity: MediaStream }
 
@@ -569,11 +548,11 @@ const Meeting = () => {
         showReactionOnVideoCard(userId, emoji);
     };
 
-    const addFloatingReaction = (emoji, senderName) => {
+    const addFloatingReaction = (emoji) => {
         // Generate raindrops/particles for the effect
         const numDrops = Math.floor(Math.random() * 20) + 40;
         const drops = Array.from({ length: numDrops }).map((_, i) => {
-            let animClass = 'animate-emoji-float';
+            let animClass;
             let extraStyle = {};
 
             if (emoji === '😂') {
@@ -614,6 +593,64 @@ const Meeting = () => {
         }, 5000);
     };
 
+    const [isLocalScreenSharing, setIsLocalScreenSharing] = useState(false);
+    const [isAnotherUserSharing, setIsAnotherUserSharing] = useState(false);
+    const [sharerLabel, setSharerLabel] = useState("");
+    const [screenStream, setScreenStream] = useState(null);
+    const [screenSharer, setScreenSharer] = useState(null);
+
+    const updateParticipantState = async (mic, video, hand) => {
+        if (!meetingId || !userId) return;
+        try {
+            await microserviceApi.post(
+                `${API_URL}/participant/update/`,
+                {
+                    user_id: userId,
+                    meeting_id: meetingId,
+                    username: displayName,
+                    mic_on: mic,
+                    video_on: video,
+                    hand_raised: hand,
+                }
+            );
+        } catch (error) {
+            console.warn("updateParticipantState failed:", error?.message);
+        }
+    };
+
+    const fetchParticipantState = async () => {
+        try {
+            const response = await microserviceApi.get(
+                `${API_URL}/participant/${meetingId}/${userId}/`
+            );
+            const data = response.data.data;
+            if (data) {
+                setIsMicOn(data.mic_on);
+                setIsVideoOn(data.video_on);
+                setIsHandRaised(false);
+                updateParticipantState(data.mic_on, data.video_on, false);
+                return data;
+            }
+        } catch (error) {
+            if (error.response && error.response.status === 404) {
+                console.log("New participant! Initializing local UI with default states.");
+                updateParticipantState(true, true, false);
+            } else {
+                console.error("Failed to fetch participant state:", error);
+            }
+        }
+        return { mic_on: true, video_on: true };
+    };
+
+    const fetchParticipantStateRef = useRef(fetchParticipantState);
+    const toggleMicRef = useRef(null);
+    const showHandRaiseGhostRef = useRef(null);
+    const isMicOnRef = useRef(isMicOn);
+    useEffect(() => {
+        fetchParticipantStateRef.current = fetchParticipantState;
+        isMicOnRef.current = isMicOn;
+    });
+
     useEffect(() => {
         if (!isTokenLoaded) return;
 
@@ -637,7 +674,7 @@ const Meeting = () => {
                 let initialMic = true;
                 let initialVideo = true;
                 try {
-                    const initialState = await fetchParticipantState();
+                    const initialState = await fetchParticipantStateRef.current();
                     initialMic = initialState.mic_on;
                     initialVideo = initialState.video_on;
                 } catch (e) {
@@ -735,7 +772,9 @@ const Meeting = () => {
                                         showReactionOnVideoCard(participant.identity, data.emoji);
                                     }
                                 }
-                            } catch (e) {}
+                            } catch {
+                                // Ignore malformed data channel packets
+                            }
                         });
 
                         // 2. Connect to LiveKit SFU Server
@@ -778,7 +817,6 @@ const Meeting = () => {
                             localVideoRef.current.srcObject = localStream;
                         }
 
-                        setIsWebRtcReady(true);
                         return; // Successfully connected to LiveKit!
                     } catch (lkErr) {
                         console.error("LiveKit connection attempt failed:", lkErr);
@@ -847,7 +885,9 @@ const Meeting = () => {
                             meeting_id: meetingId
                         }));
                     }
-                } catch (e) {}
+                } catch {
+                    // Ignore storage read errors
+                }
             };
 
             socket.onmessage = (event) => {
@@ -861,7 +901,9 @@ const Meeting = () => {
                         setSimulatedBots(getSimulatedBotRoster(count));
                         try {
                             localStorage.setItem(`huddle_simulated_bots_${meetingId}`, String(count));
-                        } catch (e) {}
+                        } catch {
+                    // Ignore storage read errors
+                }
                         return;
                     }
 
@@ -879,14 +921,14 @@ const Meeting = () => {
                     if (data.event === "moderation" || data.type === "moderation") {
                         if (data.action === "mute" && data.target_identity === userId) {
                             toast.error("You have been muted by the host.");
-                            if (isMicOn) {
-                                toggleMic();
+                            if (isMicOnRef.current && toggleMicRef.current) {
+                                toggleMicRef.current();
                             }
                             return;
                         } else if (data.action === "mute_all" && data.target_identity !== userId) {
                             toast.error("All participants have been muted by the host.");
-                            if (isMicOn) {
-                                toggleMic();
+                            if (isMicOnRef.current && toggleMicRef.current) {
+                                toggleMicRef.current();
                             }
                             return;
                         }
@@ -939,8 +981,8 @@ const Meeting = () => {
                             if (data.is_raised) {
                                 const name = data.user_name || `Guest ${data.user_id.slice(-4)}`;
                                 next[data.user_id] = name;
-                                if (data.user_id !== userId) {
-                                    showHandRaiseGhost(data.user_id, name);
+                                if (data.user_id !== userId && showHandRaiseGhostRef.current) {
+                                    showHandRaiseGhostRef.current(data.user_id, name);
                                 }
                             } else {
                                 delete next[data.user_id];
@@ -969,7 +1011,7 @@ const Meeting = () => {
                             if (msg.hand_raised) {
                                 const name = msg.username || `Guest ${msg.user_id.slice(-4)}`;
                                 next[msg.user_id] = name;
-                                showHandRaiseGhost(msg.user_id, name);
+                                showHandRaiseGhostRef.current?.(msg.user_id, name);
                             } else {
                                 delete next[msg.user_id];
                             }
@@ -1073,7 +1115,7 @@ const Meeting = () => {
             participantWsRef.current = null;
             if (toastId) toast.dismiss(toastId);
         };
-    },[meetingId, participantName, userId, isTokenLoaded]);
+    }, [meetingId, participantName, userId, isTokenLoaded, api_key, company, letter, navigate, userRole]);
 
     const formatTime = (time) => {
         const minutes = Math.floor(time / 60);
@@ -1092,67 +1134,25 @@ const Meeting = () => {
     }, [isRecording]);
 
     useEffect(() => {
-        fetchAllParticipants();
-    }, [meetingId]);
-
-    const fetchAllParticipants = async () => {
-        try {
-            const response = await axios.get(`${API_URL}/participants/${meetingId}/`);
-            const participantsList = response.data.data || [];
-            const initialHandRaised = {};
-            participantsList.forEach((p) => {
-                if (p.hand_raised) {
-                    initialHandRaised[p.user_id] = p.username || `Guest ${p.user_id.slice(-4)}`;
-                }
-            });
-            setHandRaisedUsers(initialHandRaised);
-        } catch (error) {
-            console.error("Failed to fetch all participants:", error);
-        }
-    };
-
-    const fetchParticipantState = async () => {
-        try {
-            const response = await axios.get(
-                `${API_URL}/participant/${meetingId}/${userId}/`
-            );
-            const data = response.data.data;
-            if (data) {
-                setIsMicOn(data.mic_on);
-                setIsVideoOn(data.video_on);
-                setIsHandRaised(false);
-                updateParticipantState(data.mic_on, data.video_on, false);
-                return data;
+        let active = true;
+        const loadParticipants = async () => {
+            try {
+                const response = await microserviceApi.get(`${API_URL}/participants/${meetingId}/`);
+                const participantsList = response.data.data || [];
+                const initialHandRaised = {};
+                participantsList.forEach((p) => {
+                    if (p.hand_raised) {
+                        initialHandRaised[p.user_id] = p.username || `Guest ${p.user_id.slice(-4)}`;
+                    }
+                });
+                if (active) setHandRaisedUsers(initialHandRaised);
+            } catch (error) {
+                console.error("Failed to fetch all participants:", error);
             }
-        } catch (error) {
-            if (error.response && error.response.status === 404) {
-                console.log("New participant! Initializing local UI with default states.");
-                updateParticipantState(true, true, false);
-            } else {
-                console.error("Failed to fetch participant state:", error);
-            }
-        }
-        return { mic_on: true, video_on: true };
-    };
-
-    const updateParticipantState = async (mic, video, hand) => {
-        if (!meetingId || !userId) return;
-        try {
-            await axios.post(
-                `${API_URL}/participant/update/`,
-                {
-                    user_id: userId,
-                    meeting_id: meetingId,
-                    username: displayName,
-                    mic_on: mic,
-                    video_on: video,
-                    hand_raised: hand,
-                }
-            );
-        } catch (error) {
-            console.warn("updateParticipantState failed:", error?.message);
-        }
-    };
+        };
+        loadParticipants();
+        return () => { active = false; };
+    }, [meetingId, API_URL]);
 
     const toggleMic = async () => {
         const newMicState = !isMicOn;
@@ -1308,13 +1308,6 @@ const Meeting = () => {
         });
     };
 
-    const [isLocalScreenSharing, setIsLocalScreenSharing] = useState(false);
-    const [isAnotherUserSharing, setIsAnotherUserSharing] = useState(false);
-    const [sharerLabel, setSharerLabel] = useState("");
-    const [screenStream, setScreenStream] = useState(null);
-    const [screenSharer, setScreenSharer] = useState(null);
-    const isScreenSharing = isLocalScreenSharing || isAnotherUserSharing;
-
     const [screenShareNotice, setScreenShareNotice] = useState("");
     const screenShareNoticeTimerRef = useRef(null);
 
@@ -1408,12 +1401,6 @@ const Meeting = () => {
         } else {
             handleScreenShare();
         }
-    };
-
-    const handleSendMessage = () => {
-        if (message.trim() === "") return;
-        setChatMessages((prev) => [...prev, { sender: "You", text: message }]);
-        setMessage("");
     };
 
     const switchAudioDevice = async (deviceId) => {

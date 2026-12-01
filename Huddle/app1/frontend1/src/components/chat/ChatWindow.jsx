@@ -43,7 +43,7 @@ export default function ChatWindow() {
       </header>
 
       {/* Messages Area */}
-      <ScrollArea className="flex-1 bg-[url('/bg-pattern.png')] bg-repeat animate-fade-in">
+      <ScrollArea className="flex-1 bg-slate-50/50 animate-fade-in">
         <div className="p-6 space-y-6">
           <div className="flex justify-center">
             <span className="text-[10px] font-bold text-[#737686] bg-gray-100 border border-gray-200/50 px-3 py-1 rounded-[12px] uppercase tracking-widest shadow-sm">

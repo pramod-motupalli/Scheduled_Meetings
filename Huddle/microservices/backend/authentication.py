@@ -1,17 +1,52 @@
+from dataclasses import dataclass, field
 from rest_framework import authentication
-from django.contrib.auth import get_user_model
-from backend.jwt_utils import decode_jwt
-from django.conf import settings
-import random
+from backend.jwt_utils import decode_auth_jwt
 
-class ApiKeyAuthentication(authentication.BaseAuthentication):
+
+@dataclass
+class AuthenticatedJWTUser:
+    """Stateless principal representing an authenticated user from auth-service."""
+
+    email: str
+    username: str
+    name: str = ""
+    user_id: str = ""
+    claims: dict = field(default_factory=dict)
+
+    @property
+    def is_authenticated(self) -> bool:
+        return True
+
+    @property
+    def is_anonymous(self) -> bool:
+        return False
+
+    @property
+    def is_active(self) -> bool:
+        return True
+
+    @property
+    def pk(self):
+        return self.user_id or self.email
+
+    @property
+    def id(self):
+        return self.pk
+
+    def __str__(self) -> str:
+        return self.email
+
+
+class MicroserviceJWTAuthentication(authentication.BaseAuthentication):
+    """Validates Bearer JWTs issued by auth-service without DB user coupling."""
+
     def authenticate(self, request):
         auth_header = request.headers.get("Authorization")
         if not auth_header or not auth_header.startswith("Bearer "):
             return None
 
-        token = auth_header.split(" ")[1]
-        payload = decode_jwt(token, settings.SECRET_KEY)
+        token = auth_header.split(" ", 1)[1].strip()
+        payload = decode_auth_jwt(token)
         if not payload:
             return None
 
@@ -19,19 +54,19 @@ class ApiKeyAuthentication(authentication.BaseAuthentication):
         if not email:
             return None
 
-        UserModel = get_user_model()
-        user = UserModel.objects.filter(email=email).first()
-        if not user:
-            username = payload.get("username") or email.split("@")[0]
-            # Ensure unique username
-            while UserModel.objects.filter(username=username).exists():
-                username = f"{username}_{random.randint(1, 9999)}"
-            try:
-                user = UserModel.objects.create(username=username, email=email)
-            except Exception:
-                user = UserModel.objects.filter(email=email).first()
+        username = payload.get("username") or email.split("@")[0]
+        name = payload.get("name") or username
+        user_id = str(payload.get("user_id") or payload.get("sub") or "")
 
-        if user:
-            return (user, token)
+        user = AuthenticatedJWTUser(
+            email=email,
+            username=username,
+            name=name,
+            user_id=user_id,
+            claims=payload,
+        )
+        return (user, token)
 
-        return None
+
+# Backwards-compatible alias
+ApiKeyAuthentication = MicroserviceJWTAuthentication

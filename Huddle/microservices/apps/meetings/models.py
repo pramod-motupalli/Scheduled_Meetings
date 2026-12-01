@@ -20,6 +20,8 @@ class Product(models.Model):
 class ProductApiKey(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='api_keys')
+    key_prefix = models.CharField(max_length=16, db_index=True, blank=True, default="")
+    key_lookup_hash = models.CharField(max_length=64, db_index=True, blank=True, default="")
     api_key_hash = models.TextField()
     environment = models.CharField(max_length=50)
     rate_limit = models.IntegerField(default=0)
@@ -30,6 +32,18 @@ class ProductApiKey(models.Model):
 
     class Meta:
         db_table = 'product_api_keys'
+
+    @staticmethod
+    def compute_lookup_hash(raw_key: str) -> str:
+        import hashlib
+        import hmac
+        from django.conf import settings
+        secret = getattr(settings, "API_KEY_HMAC_SECRET", settings.SECRET_KEY)
+        return hmac.new(
+            secret.encode("utf-8"),
+            raw_key.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
 
 
 class User(models.Model):

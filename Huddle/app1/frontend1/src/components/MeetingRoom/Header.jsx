@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
-    Info,
     Circle,
     Wifi,
     WifiHigh,
@@ -16,7 +15,6 @@ import { useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 
 const Header = ({
-    isSidebarOpen = false,
     meetingTitle,
     isRecording,
     setIsRecording,

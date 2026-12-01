@@ -1,24 +1,8 @@
-import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import AISummaryCard from "@/components/chat/AISummaryCard";
-import TranscriptModal from "@/components/chat/TranscriptModal";
 import toast from "react-hot-toast";
-import { microserviceApi } from "@/services/api";
 import { Share2 } from "lucide-react";
 
-function handleTranscript(session) {
-  fetch(`/api/transcripts/${session.id}`)
-    .then((res) => res.json())
-    .then((data) => {
-      alert(`Transcript for "${session.title}":\n\n${data.transcript}`);
-    })
-    .catch((err) => {
-      console.error("Error fetching transcript:", err);
-      alert("Sorry, transcript could not be generated.");
-    });
-}
-
-export default function SessionCard({ session, onRefresh, isSelected, onToggleSelect, onOpenTranscript,onOpenSummary }) {
+export default function SessionCard({ session, isSelected, onToggleSelect, onOpenTranscript, onOpenSummary }) {
   
 
   const navigate = useNavigate();
@@ -122,7 +106,7 @@ export default function SessionCard({ session, onRefresh, isSelected, onToggleSe
                   try {
                     await navigator.clipboard.writeText(fullLink);
                     toast.success("Link copied!");
-                  } catch (e) {
+                  } catch {
                     toast.error("Failed to copy link");
                   }
                   if (navigator.share) {

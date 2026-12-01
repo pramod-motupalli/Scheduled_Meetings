@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
 import toast from "react-hot-toast";
 import api, { microserviceApi } from "../../services/api";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Calendar, ChevronDown } from "lucide-react";
+import { Calendar } from "lucide-react";
 import {
     Select,
     SelectContent,
@@ -223,7 +222,6 @@ export default function AdvanceSchedule({
         try {
             setLoading(true);
             const token = localStorage.getItem("token");
-            const apiKey = import.meta.env.VITE_X_API_KEY || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
 
             let userEmail = localStorage.getItem("email") || "host@example.com";
             let userName = localStorage.getItem("name") || "Host User";
@@ -273,11 +271,14 @@ export default function AdvanceSchedule({
             if (response.status === 201) {
                 // Use the backend-provided meeting_link or meeting_path, with fallback
                 const fullLink = data.meeting_link || (data.meeting_path ? `${window.location.origin}${data.meeting_path}` : `${window.location.origin}/${data.meeting_code}/${data.meeting_id}`);
+                setMeetingLink(fullLink);
 
                 toast.success(`Meeting scheduled! Link copied to clipboard.`);
                 try {
                     await navigator.clipboard.writeText(fullLink);
-                } catch (_) { }
+                } catch {
+                    // Clipboard write may be blocked in non-HTTPS contexts
+                }
 
                 onAddSession({
                     title,

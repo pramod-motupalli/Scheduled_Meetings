@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bell, Plus, Search, Hash } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
-const channels = ["General", "UX & UI Team", "Meme", "Meme"];
+const channels = ["General", "UX & UI Team", "Announcements"];
 
 const chats = [
   { id: 1, name: "GA Domes",       time: "10:30 AM", sub: "Status updated", color: "from-blue-400 to-indigo-500" },

@@ -4,16 +4,6 @@ from asgiref.sync import sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from .services import update_audio_state, add_participant_to_cache, remove_participant_from_cache
 from .models import ChatMessage, Meeting, User
-from django.core.cache import cache
-
-ROOMS = {}
-
-def get_room(room_name):
-    if room_name not in ROOMS:
-        ROOMS[room_name] = {"channels": {}, "names": {}, "user_ids": {}}
-    return ROOMS[room_name]
-
-ACTIVE_MEETINGS = set()
 
 
 class ParticipantConsumer(AsyncJsonWebsocketConsumer):
@@ -27,7 +17,10 @@ class ParticipantConsumer(AsyncJsonWebsocketConsumer):
 
             from .MeetingViews import get_meeting_by_identifier
             meeting = await sync_to_async(get_meeting_by_identifier)(self.meeting_id)
-            self.meeting_uuid = str(meeting.id) if meeting else self.meeting_id
+            if not meeting or meeting.status == "completed":
+                await self.close(code=4004)
+                return
+            self.meeting_uuid = str(meeting.id)
             self.room_group_name = f"participants_{self.meeting_uuid}"
             self.participant_name = ""
             self.participant_user_id = ""
@@ -221,7 +214,12 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
 
     async def connect(self):
         self.meeting_id = self.scope["url_route"]["kwargs"]["meeting_id"]
-        self.room_group_name = f"chat_{self.meeting_id}"
+        from .MeetingViews import get_meeting_by_identifier
+        meeting = await sync_to_async(get_meeting_by_identifier)(self.meeting_id)
+        if not meeting or meeting.status == "completed":
+            await self.close(code=4004)
+            return
+        self.room_group_name = f"chat_{str(meeting.id)}"
         await self.channel_layer.group_add(self.room_group_name, self.channel_name)
         await self.accept()
 

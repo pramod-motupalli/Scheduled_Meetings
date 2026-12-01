@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import axios from "axios";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { microserviceApi } from "../../services/api.js";
 import { toast } from "react-hot-toast";
-import { Room, RoomEvent, Track, VideoPresets } from "livekit-client";
+import { Room, RoomEvent, VideoPresets } from "livekit-client";
 
 // Derive WebSocket base URL from the current browser host so it works everywhere:
 // localhost dev, ngrok tunnels, LAN IPs — no env var needed.
@@ -47,7 +46,6 @@ const participantMembers = [
 const MeetingRoom = () => {
     const [showHandRaise, setShowHandRaise] = useState(false);
     const [showParticipants, setShowParticipants] = useState(false);
-    const [isAddParticipantOpen, setIsAddParticipantOpen] = useState(false); // kept for compat
     const [showAddParticipant, setShowAddParticipant] = useState(false);
     const [showParticipantsGrid, setShowParticipantsGrid] = useState(false);
     const [showMenuPage, setShowMenuPage] = useState(false);
@@ -55,7 +53,6 @@ const MeetingRoom = () => {
     const [isHandRaised, setIsHandRaised] = useState(false);
     const [handRaisedUsers, setHandRaisedUsers] = useState({});
     const handRaiseMembers = Object.values(handRaisedUsers);
-    const handRaiseCount = Object.keys(handRaisedUsers).length;
     // Server-authoritative count synced in real-time via WebSocket
     const [liveHandRaiseCount, setLiveHandRaiseCount] = useState(0);
     const [handRaiseNotifications, setHandRaiseNotifications] = useState([]);
@@ -65,9 +62,6 @@ const MeetingRoom = () => {
     const [recordingStopped, setRecordingStopped] = useState(false);
     const [isMicOn, setIsMicOn] = useState(true);
     const [isVideoOn, setIsVideoOn] = useState(true);
-    const [participants, setParticipants] = useState({});
-    const [isLoadingState, setIsLoadingState] = useState(true);
-    const navigate = useNavigate();
     const { meeting_id } = useParams();
     const meetingId = meeting_id || "b40842cc-954a-4bc1-a9da-9036a03e7657";
     const [searchParams] = useSearchParams();
@@ -75,21 +69,11 @@ const MeetingRoom = () => {
     const displayName = participantName;
 
     // Unique user ID for participant state tracking
-    const userId = useRef(
+    const [userId] = useState(() =>
         typeof crypto !== "undefined" && crypto.randomUUID
             ? `u-${crypto.randomUUID().slice(0, 8)}`
-            : `u-${Math.random().toString(36).slice(2, 10)}`
-    ).current;
-
-    const getInitials = (nameStr) => {
-        if (!nameStr) return "AD";
-        const parts = nameStr.trim().split(/\s+/);
-        if (parts.length >= 2) {
-            return (parts[0][0] + parts[1][0]).toUpperCase();
-        }
-        return parts[0].substring(0, 2).toUpperCase();
-    };
-    const participantInitials = getInitials(participantName);
+            : `u-${Date.now().toString(36)}`
+    );
 
     const localVideoRef = useRef(null);
     const localStreamRef = useRef(null);
@@ -100,7 +84,6 @@ const MeetingRoom = () => {
     const [remoteMicStates, setRemoteMicStates] = useState({});
     const [remoteVideoStates, setRemoteVideoStates] = useState({});
     const [liveParticipants, setLiveParticipants] = useState([]);
-    const [isWebRtcReady, setIsWebRtcReady] = useState(false);
 
     const remoteStreamsRef = useRef({}); // { participantIdentity: MediaStream }
 
@@ -158,9 +141,28 @@ const MeetingRoom = () => {
         }
     };
 
+    const updateParticipantState = async (mic, video, hand) => {
+        try {
+            await microserviceApi.post(
+                `/api/meetings/participant/update/`,
+                {
+                    user_id: userId,
+                    meeting_id: meetingId,
+                    username: displayName,
+                    mic_on: mic,
+                    video_on: video,
+                    hand_raised: hand,
+                }
+            );
+            console.log("Database State Updated successfully.");
+        } catch (error) {
+            console.error("Update Error:", error);
+        }
+    };
+
     const fetchParticipantState = async () => {
         try {
-            const response = await axios.get(
+            const response = await microserviceApi.get(
                 `${API_URL}/participant/${meetingId}/${userId}/`
             );
             const data = response.data.data;
@@ -181,6 +183,11 @@ const MeetingRoom = () => {
         }
         return { mic_on: true, video_on: true };
     };
+
+    const fetchParticipantStateRef = useRef(fetchParticipantState);
+    useEffect(() => {
+        fetchParticipantStateRef.current = fetchParticipantState;
+    });
 
     // LiveKit SFU setup and event routing
     useEffect(() => {
@@ -204,7 +211,7 @@ const MeetingRoom = () => {
                 let initialMic = true;
                 let initialVideo = true;
                 try {
-                    const initialState = await fetchParticipantState();
+                    const initialState = await fetchParticipantStateRef.current();
                     initialMic = initialState.mic_on;
                     initialVideo = initialState.video_on;
                 } catch (e) {
@@ -322,7 +329,6 @@ const MeetingRoom = () => {
                             localVideoRef.current.srcObject = localStream;
                         }
 
-                        setIsWebRtcReady(true);
                         return; // Successfully connected to LiveKit!
                     } catch (lkErr) {
                         console.error("LiveKit connection attempt failed:", lkErr);
@@ -458,25 +464,6 @@ const MeetingRoom = () => {
             if (toastId) toast.dismiss(toastId);
         };
     }, [meetingId, participantName, userId]);
-
-    const updateParticipantState = async (mic, video, hand) => {
-        try {
-            await microserviceApi.post(
-                `/api/meetings/participant/update/`,
-                {
-                    user_id: userId,
-                    meeting_id: meetingId,
-                    username: displayName,
-                    mic_on: mic,
-                    video_on: video,
-                    hand_raised: hand,
-                }
-            );
-            console.log("Database State Updated successfully.");
-        } catch (error) {
-            console.error("Update Error:", error);
-        }
-    };
 
     const toggleMic = async () => {
         const newMicState = !isMicOn;

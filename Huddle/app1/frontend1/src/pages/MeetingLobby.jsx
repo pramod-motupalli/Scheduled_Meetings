@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,17 +11,14 @@ import {
     VideoOff,
     RefreshCw,
     AlertCircle,
-    Check,
-    Volume2,
     Camera,
-    Sparkles,
 } from "lucide-react";
 import { microserviceApi } from "@/services/api";
 import placeholderImg from "../assets/placeholder.png";
 import toast from "react-hot-toast";
 
 export default function MeetingLobby() {
-    const { company, letter, api_key, meeting_id, meetingCode, meetingId } = useParams();
+    const { company, letter, api_key, meeting_id, meetingId } = useParams();
     const actualMeetingId = meeting_id || meetingId;
     const navigate = useNavigate();
 
@@ -47,7 +44,47 @@ export default function MeetingLobby() {
     const animFrameRef = useRef(null);
 
     // -----------------------------------------------------------------
-    // 1. ENUMERATE DEVICES & INITIALIZE USER MEDIA
+    // 1. LIVE AUDIO VOLUME ANALYSER
+    // -----------------------------------------------------------------
+    const setupAudioAnalyser = (stream) => {
+        try {
+            const audioTrack = stream.getAudioTracks()[0];
+            if (!audioTrack) return;
+
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+
+            const audioCtx = new AudioCtx();
+            audioContextRef.current = audioCtx;
+            const analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 64;
+            analyserRef.current = analyser;
+
+            const source = audioCtx.createMediaStreamSource(new MediaStream([audioTrack]));
+            source.connect(analyser);
+
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+            const checkVolume = () => {
+                if (!analyserRef.current) return;
+                analyserRef.current.getByteFrequencyData(dataArray);
+                let sum = 0;
+                for (let i = 0; i < dataArray.length; i++) {
+                    sum += dataArray[i];
+                }
+                const average = sum / dataArray.length;
+                setAudioLevel(Math.min(100, Math.round((average / 128) * 100)));
+                animFrameRef.current = requestAnimationFrame(checkVolume);
+            };
+
+            checkVolume();
+        } catch (e) {
+            console.warn("Could not setup audio analyser:", e);
+        }
+    };
+
+    // -----------------------------------------------------------------
+    // 2. ENUMERATE DEVICES & INITIALIZE USER MEDIA
     // -----------------------------------------------------------------
     useEffect(() => {
         let mounted = true;
@@ -125,46 +162,6 @@ export default function MeetingLobby() {
             }
         };
     }, []);
-
-    // -----------------------------------------------------------------
-    // 2. LIVE AUDIO VOLUME ANALYSER
-    // -----------------------------------------------------------------
-    const setupAudioAnalyser = (stream) => {
-        try {
-            const audioTrack = stream.getAudioTracks()[0];
-            if (!audioTrack) return;
-
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return;
-
-            const audioCtx = new AudioCtx();
-            audioContextRef.current = audioCtx;
-            const analyser = audioCtx.createAnalyser();
-            analyser.fftSize = 64;
-            analyserRef.current = analyser;
-
-            const source = audioCtx.createMediaStreamSource(new MediaStream([audioTrack]));
-            source.connect(analyser);
-
-            const dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-            const checkVolume = () => {
-                if (!analyserRef.current) return;
-                analyserRef.current.getByteFrequencyData(dataArray);
-                let sum = 0;
-                for (let i = 0; i < dataArray.length; i++) {
-                    sum += dataArray[i];
-                }
-                const average = sum / dataArray.length;
-                setAudioLevel(Math.min(100, Math.round((average / 128) * 100)));
-                animFrameRef.current = requestAnimationFrame(checkVolume);
-            };
-
-            checkVolume();
-        } catch (e) {
-            console.warn("Could not setup audio analyser:", e);
-        }
-    };
 
     // -----------------------------------------------------------------
     // 3. DEVICE SWITCHING HANDLERS

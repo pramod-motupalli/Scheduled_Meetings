@@ -18,11 +18,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-bqdu)hd=0g_u+qt^n(2u@2ak@=bg#1wk83r0^yg(3m%!b9*g&y')
+if env == 'production' and SECRET_KEY.startswith('django-insecure-'):
+    raise ValueError("SECRET_KEY environment variable must be set to a secure value in production.")
+
+AUTH_JWT_SECRET = os.getenv('AUTH_JWT_SECRET', '')
+AUTH_JWKS_URL = os.getenv('AUTH_JWKS_URL', 'http://127.0.0.1:5000/.well-known/jwks.json')
+JWT_PUBLIC_KEY = os.getenv('JWT_PUBLIC_KEY', '')
+API_KEY_HMAC_SECRET = os.getenv('API_KEY_HMAC_SECRET', SECRET_KEY)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
 
 # Application definition
 INSTALLED_APPS = [
@@ -39,12 +46,14 @@ INSTALLED_APPS = [
     'django_filters',
     'corsheaders',
     'channels',
+    'drf_yasg',
 
     'apps.meetings',
 ]
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
+    'backend.middleware.RequestCorrelationMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -107,15 +116,7 @@ else:
         }
     }
 
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-
-EMAIL_HOST = os.environ.get("EMAIL_HOST")
-EMAIL_PORT = os.environ.get("EMAIL_PORT")
-
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
-
-EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS") == "True"
+# Email configuration defined below in unified block
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -142,7 +143,6 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-ALLOWED_HOSTS=['*']
 # CORS configuration
 from corsheaders.defaults import default_headers
 CORS_ALLOW_HEADERS = list(default_headers) + ["x-api-key"]
@@ -173,11 +173,11 @@ REST_FRAMEWORK = {
         'backend.authentication.ApiKeyAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
-        'rest_framework.permissions.IsAuthenticated',
+        'apps.meetings.permissions.HasAPIKey',
     ),
-    "DEFAULT_FILTER_BACKENDS": [
-        "django_filters.rest_framework.DjangoFilterBackend"
-    ]
+    'DEFAULT_FILTER_BACKENDS': [
+        'django_filters.rest_framework.DjangoFilterBackend'
+    ],
 }
 
 
@@ -230,6 +230,8 @@ if _check_redis_connection(redis_url):
         },
     }
 else:
+    if env == 'production':
+        raise RuntimeError(f"Redis is required in production but unreachable at {redis_url}")
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -242,7 +244,7 @@ else:
         },
     }
 
-X_API_KEY = os.getenv("X_API_KEY", "k3WtolMPsxwv7hhB6H8P-p86vQXc7UK2sKWoa2OzaDg")
+X_API_KEY = os.getenv("X_API_KEY", "")
 
 # Email Backend Settings (reloaded)
 # Email configuration: use console backend in DEBUG for local development
@@ -286,12 +288,11 @@ LIVEKIT_URL = os.getenv("LIVEKIT_URL", "http://localhost:7880")
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "devkey")
 LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "secret")
 
-# Django REST Framework — enforce API key on all endpoints globally
-REST_FRAMEWORK = {
-    'DEFAULT_PERMISSION_CLASSES': [
-        'apps.meetings.permissions.HasAPIKey',
-    ]
-}
+# Celery Configuration
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6379/1")
+CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/2")
+CELERY_TASK_ALWAYS_EAGER = os.getenv("CELERY_TASK_ALWAYS_EAGER", "True" if env != "production" else "False") == "True"
+CELERY_TASK_EAGER_PROPAGATES = True
 
 
 

@@ -34,6 +34,9 @@ class LoginView(APIView):
             return Response({"detail": "Invalid credentials."}, status=status.HTTP_400_BAD_REQUEST)
 
         refresh = RefreshToken.for_user(user)
+        refresh["email"] = user.email
+        refresh["username"] = user.username
+        refresh["name"] = user.name
 
         return Response({
             "token": str(refresh.access_token),
@@ -59,6 +62,9 @@ class RegisterView(CreateAPIView):
         user_data = UserSerializer(user).data
 
         refresh = RefreshToken.for_user(user)
+        refresh["email"] = user.email
+        refresh["username"] = user.username
+        refresh["name"] = user.name
 
         return Response({
             "message": "User registered successfully.",
@@ -89,7 +95,7 @@ class UserProfileView(RetrieveUpdateAPIView):
 
 
 class UserListView(APIView):
-    permission_classes = []
+    permission_classes = (IsAuthenticated,)
 
     def get(self, request):
         users = User.objects.all()
@@ -110,8 +116,10 @@ class PasswordResetRequestView(APIView):
         token = default_token_generator.make_token(user)
         uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
         
-        frontend_domain = request.headers.get('Origin', 'http://localhost:8000')
-        reset_link = f"{frontend_domain}/password-reset/confirm/{uidb64}/{token}/"
+        origin = request.headers.get('Origin', '')
+        allowed_origins = getattr(settings, 'CORS_ALLOWED_ORIGINS', [])
+        frontend_domain = origin if origin in allowed_origins else getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
+        reset_link = f"{frontend_domain.rstrip('/')}/password-reset/confirm/{uidb64}/{token}/"
 
         subject = "Password Reset Request"
         message = f"Hello {user.name or user.username},\n\nYou requested a password reset. Click the link below to set a new password:\n\n{reset_link}"

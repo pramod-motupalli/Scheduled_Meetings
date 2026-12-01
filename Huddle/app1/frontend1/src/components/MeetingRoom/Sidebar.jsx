@@ -36,7 +36,6 @@ const Sidebar = ({
     setShowMenuPage,
     showAddParticipant,
     setShowAddParticipant,
-    setShowParticipantsGrid,
     handRaiseMembers = [],
     participantMembers = [],
     liveParticipants = [],
@@ -83,7 +82,15 @@ const Sidebar = ({
     // ── Add Participants panel state ──────────────────────────────────────────
     const [inviteEmail, setInviteEmail] = useState("");
     const [inviteLoading, setInviteLoading] = useState(false);
-    const [invitedList, setInvitedList] = useState([]);
+    const [invitedList, setInvitedList] = useState(() => {
+        if (!meetingId) return [];
+        try {
+            const stored = localStorage.getItem(INVITE_STORAGE_KEY(meetingId));
+            return stored ? JSON.parse(stored) : [];
+        } catch {
+            return [];
+        }
+    });
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const parsedEmails = inviteEmail
@@ -91,19 +98,10 @@ const Sidebar = ({
         .map((e) => e.trim())
         .filter(Boolean);
 
-    // Load persisted invited list when panel opens
+    const onNewChatMessageRef = useRef(onNewChatMessage);
     useEffect(() => {
-        if (showAddParticipant && meetingId) {
-            try {
-                const stored = localStorage.getItem(
-                    INVITE_STORAGE_KEY(meetingId),
-                );
-                if (stored) setInvitedList(JSON.parse(stored));
-            } catch {
-                /* ignore */
-            }
-        }
-    }, [showAddParticipant, meetingId]);
+        onNewChatMessageRef.current = onNewChatMessage;
+    }, [onNewChatMessage]);
 
     const persistInvited = (list) => {
         try {
@@ -279,8 +277,8 @@ const Sidebar = ({
                         ...prev,
                         newMsg,
                     ]);
-                    if (onNewChatMessage) {
-                        onNewChatMessage(newMsg);
+                    if (onNewChatMessageRef.current) {
+                        onNewChatMessageRef.current(newMsg);
                     }
                 } catch (err) {
                     console.error("[ChatWS] Failed to parse message", err);

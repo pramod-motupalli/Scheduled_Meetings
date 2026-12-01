@@ -169,6 +169,24 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
 
+def _require_api_key(request):
+    """Validate X-Api-Key header against active ProductApiKey records."""
+    raw_api_key = request.headers.get("X-Api-Key")
+    if not raw_api_key:
+        return JsonResponse({"error": "X-Api-Key header is required"}, status=401)
+    for api_key_obj in ProductApiKey.objects.filter(is_active=True):
+        if check_password(raw_api_key, api_key_obj.api_key_hash):
+            return None
+    return JsonResponse({"error": "Invalid API Key"}, status=401)
+
+
+def _parse_json_body(request):
+    try:
+        return json.loads(request.body or b"{}"), None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None, JsonResponse({"error": "Invalid JSON body"}, status=400)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CACHE-ONLY participant state helpers
 # (No DB ParticipantState writes — avoids ForeignKey/migration issues with
@@ -204,8 +222,13 @@ def _save_state(meeting_uuid, user_id, state):
 
 @csrf_exempt
 def toggle_mic(request):
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     if request.method == "POST":
-        data = json.loads(request.body)
+        data, err = _parse_json_body(request)
+        if err:
+            return err
         user_id = data.get("user_id")
         meeting_id = data.get("meeting_id")
         mic_on = data.get("mic_on")
@@ -257,8 +280,13 @@ def get_meeting_by_identifier(meeting_identifier):
 
 @csrf_exempt
 def start_recording(request):
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     if request.method == "POST":
-        data = json.loads(request.body)
+        data, err = _parse_json_body(request)
+        if err:
+            return err
         meeting_link = data.get("meeting_link")
         started_by = data.get("started_by")
 
@@ -290,8 +318,13 @@ def start_recording(request):
 
 @csrf_exempt
 def stop_recording(request):
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     if request.method == "POST":
-        data = json.loads(request.body)
+        data, err = _parse_json_body(request)
+        if err:
+            return err
         recording_id = data.get("recording_id")
         meeting_link = data.get("meeting_link")
 
@@ -314,8 +347,13 @@ def stop_recording(request):
 
 @csrf_exempt
 def start_screen_share(request):
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     if request.method == "POST":
-        data = json.loads(request.body)
+        data, err = _parse_json_body(request)
+        if err:
+            return err
         meeting_link = data.get("meeting_link")
         user_id = data.get("user_id")
 
@@ -335,8 +373,13 @@ def start_screen_share(request):
 
 @csrf_exempt
 def stop_screen_share(request):
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     if request.method == "POST":
-        data = json.loads(request.body)
+        data, err = _parse_json_body(request)
+        if err:
+            return err
         meeting_link = data.get("meeting_link")
         user_id = data.get("user_id")
 
@@ -357,6 +400,9 @@ def stop_screen_share(request):
 
 
 def current_screen_sharer(request, meeting_link):
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     key = f"meeting:{meeting_link}:screen_share"
     screen_share = cache.get(key)
     return JsonResponse({"screen_share": screen_share})
@@ -370,6 +416,9 @@ def get_participant(request, meeting_id, user_id):
     Cache లో ఉంటే return చేస్తాం, లేకపోతే 404 — frontend fetchParticipantState లో
     404 వస్తే default state తో start అవుతుంది (అది already handle అయింది).
     """
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     meeting = get_meeting_by_identifier(meeting_id)
     if not meeting:
         return JsonResponse({"error": "Meeting not found"}, status=404)
@@ -390,8 +439,13 @@ def update_participant(request):
     ✅ FIX: Cache లో state save చేస్తున్నాం + participants group కి కూడా
     broadcast చేస్తున్నాం (hand raise real-time update కోసం).
     """
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     if request.method == "POST":
-        data = json.loads(request.body)
+        data, err = _parse_json_body(request)
+        if err:
+            return err
 
         user_id = data.get("user_id")
         meeting_id = data.get("meeting_id")
@@ -453,6 +507,9 @@ def update_participant(request):
 
 @csrf_exempt
 def get_all_participants(request, meeting_id):
+    auth_err = _require_api_key(request)
+    if auth_err:
+        return auth_err
     meeting = get_meeting_by_identifier(meeting_id)
     if not meeting:
         return JsonResponse({"data": []})

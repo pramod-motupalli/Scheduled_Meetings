@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
     Mic,
     MicOff,
@@ -8,7 +8,6 @@ import {
     UserPlus,
     MoreVertical,
     MoreHorizontal,
-    LayoutGrid,
     MessageSquare,
     FilePenLine,
     ChevronDown,
@@ -21,11 +20,8 @@ import {
     X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
-import { toast } from "react-hot-toast";
 
 const Footer = ({
-    isSidebarOpen = false,
-    meetingId,
     isMicOn,
     toggleMic,
     isVideoOn,
@@ -44,7 +40,6 @@ const Footer = ({
     onAddParticipantsClick,
     userRole = "participant",
     handleKickParticipant,
-    onMuteParticipant,
     handleEndMeeting,
     handleLeave,
     liveParticipants = [],

@@ -1,43 +1,71 @@
-from rest_framework import permissions
 from django.contrib.auth.hashers import check_password
+from django.core.cache import cache
+from django.utils import timezone
+from rest_framework import permissions
 from rest_framework.exceptions import AuthenticationFailed
-from django.conf import settings
+
 from .models import ProductApiKey
+
 
 class HasAPIKey(permissions.BasePermission):
     """
-    Validates the X-Api-Key header against active ProductApiKeys.
-    Falls back to the first active key if none is provided for backwards compatibility.
-    Stores api_key_obj, api_key_product, and raw_api_key on the underlying
-    Django request (request._request) so DRF's __getattr__ proxy exposes them
-    as request.api_key_obj, request.api_key_product, request.raw_api_key in views.
+    Validates X-Api-Key via O(1) HMAC lookup + Redis cache (with legacy backfill).
+    Verifies the key is active, unexpired, and belongs to an active Product.
     """
+
+    CACHE_TTL_SECONDS = 300
+
     def has_permission(self, request, view):
         raw_api_key = request.headers.get("X-Api-Key")
+        if not raw_api_key:
+            raise AuthenticationFailed("X-Api-Key header is required")
+
+        lookup_hash = ProductApiKey.compute_lookup_hash(raw_api_key)
+        cache_key = f"api_key_lookup:{lookup_hash}"
+        cached_id = cache.get(cache_key)
+
         valid_api_key_obj = None
+        if cached_id:
+            valid_api_key_obj = (
+                ProductApiKey.objects.select_related("product")
+                .filter(id=cached_id, is_active=True)
+                .first()
+            )
 
-        if raw_api_key:
-            for api_key_obj in ProductApiKey.objects.filter(is_active=True):
-                if check_password(raw_api_key, api_key_obj.api_key_hash):
-                    valid_api_key_obj = api_key_obj
+        if not valid_api_key_obj:
+            valid_api_key_obj = (
+                ProductApiKey.objects.select_related("product")
+                .filter(is_active=True, key_lookup_hash=lookup_hash)
+                .first()
+            )
+
+        # Backwards-compatible fallback for legacy rows missing key_lookup_hash
+        if not valid_api_key_obj:
+            for candidate in ProductApiKey.objects.select_related("product").filter(
+                is_active=True, key_lookup_hash=""
+            ):
+                if check_password(raw_api_key, candidate.api_key_hash):
+                    candidate.key_lookup_hash = lookup_hash
+                    candidate.key_prefix = raw_api_key[:8]
+                    candidate.save(update_fields=["key_lookup_hash", "key_prefix"])
+                    valid_api_key_obj = candidate
                     break
-            if not valid_api_key_obj:
-                raise AuthenticationFailed("Invalid API Key")
-        else:
-            # Fallback to first active API key when no key is provided.
-            valid_api_key_obj = ProductApiKey.objects.filter(is_active=True).first()
-            if not valid_api_key_obj:
-                raise AuthenticationFailed("No active API key found")
 
-        # Store on the underlying Django HttpRequest so DRF's __getattr__
-        # proxy exposes them cleanly as request.* in views.
+        if not valid_api_key_obj:
+            raise AuthenticationFailed("Invalid API Key")
+
+        if valid_api_key_obj.expires_at and valid_api_key_obj.expires_at <= timezone.now():
+            cache.delete(cache_key)
+            raise AuthenticationFailed("API Key has expired")
+
+        if valid_api_key_obj.product.status != "active":
+            raise AuthenticationFailed("Product is inactive")
+
+        cache.set(cache_key, str(valid_api_key_obj.id), timeout=self.CACHE_TTL_SECONDS)
+
         underlying = request._request
         underlying.api_key_obj = valid_api_key_obj
         underlying.api_key_product = valid_api_key_obj.product
-        underlying.raw_api_key = (
-            raw_api_key
-            if raw_api_key
-            else getattr(settings, "X_API_KEY", None)
-        )
+        underlying.raw_api_key = raw_api_key
 
         return True

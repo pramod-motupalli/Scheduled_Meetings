@@ -1,0 +1,91 @@
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+upstream auth_service {
+    server auth-service:5000;
+}
+
+upstream meeting_service {
+    server meeting-service:8000;
+}
+
+upstream livekit_server {
+    server livekit:7880;
+}
+
+upstream frontend_app {
+    server frontend:80;
+}
+
+server {
+    listen 80;
+    server_name _;
+
+    # Propagate or generate correlation ID
+    set $req_id $http_x_request_id;
+    if ($req_id = "") {
+        set $req_id $request_id;
+    }
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-ID $req_id;
+
+    # Auth Service routes
+    location /api/auth/ {
+        proxy_pass http://auth_service;
+    }
+
+    location /.well-known/jwks.json {
+        proxy_pass http://auth_service;
+    }
+
+    location /health/auth/ {
+        rewrite ^/health/auth/(.*)$ /health/$1 break;
+        proxy_pass http://auth_service;
+    }
+
+    # Meeting & Realtime Service REST routes
+    # Injects internal tenant API key if client didn't supply one
+    location /api/ {
+        set $api_key $http_x_api_key;
+        if ($api_key = "") {
+            set $api_key "${INTERNAL_X_API_KEY}";
+        }
+        proxy_set_header X-Api-Key $api_key;
+        proxy_pass http://meeting_service;
+    }
+
+    location /health/meetings/ {
+        rewrite ^/health/meetings/(.*)$ /health/$1 break;
+        proxy_pass http://meeting_service;
+    }
+
+    # Meeting & Realtime Service WebSockets
+    location /ws/ {
+        proxy_pass http://meeting_service;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 86400;
+    }
+
+    # LiveKit SFU signaling & Twirp
+    location /livekit/ {
+        rewrite ^/livekit/(.*)$ /$1 break;
+        proxy_pass http://livekit_server;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 86400;
+    }
+
+    # Frontend SPA
+    location / {
+        proxy_pass http://frontend_app;
+    }
+}

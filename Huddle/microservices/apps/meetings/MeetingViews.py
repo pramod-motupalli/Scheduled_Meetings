@@ -5,14 +5,15 @@ from uuid import UUID
 from django.utils import timezone
 from django.contrib.auth.hashers import check_password
 from django.core.signing import Signer
-from django.core.mail import send_mail
 from django.conf import settings
 from django.utils.dateparse import parse_datetime
+from .tasks import send_meeting_invitation_email, dispatch_product_webhook
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from .permissions import HasAPIKey
 from .models import ChatMessage
 
 from .models import (
@@ -53,11 +54,7 @@ def build_meeting_path(meeting, api_key=None):
     else:
         random_letter = random.choice(string.ascii_lowercase)
     
-    key_to_use = api_key
-    if not key_to_use:
-        key_to_use = getattr(settings, "X_API_KEY", None) or "kTh35Mm1gA8lX4StIrpfYIvtmStj2XCUVMm3nIdrnU8"
-        
-    return f"/{product_slug}/{random_letter}/{key_to_use}/{meeting.id}"
+    return f"/{product_slug}/{random_letter}/{meeting.id}"
 
 
 def generate_meeting_code():
@@ -74,7 +71,7 @@ def generate_meeting_code():
 
 
 class ValidateMeetingView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey]
 
     def get(self, request, company=None, api_key=None, meeting_id=None):
         meeting = get_meeting_by_identifier(meeting_id)
@@ -103,7 +100,6 @@ class ValidateMeetingView(APIView):
             "created_by_email": meeting.created_by_user.email,
             "company": meeting.product.slug if meeting.product else "huddle",
             "meeting_code": meeting.meeting_code,
-            "api_key": api_key or getattr(settings, "X_API_KEY", None) or "kTh35Mm1gA8lX4StIrpfYIvtmStj2XCUVMm3nIdrnU8",
         })
 
 from uuid import UUID
@@ -296,16 +292,24 @@ Regards,
 Meeting Team
 """
             try:
-                send_mail(
-                    subject=subject,
-                    message=message,
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=participant_emails,
-                    fail_silently=False,
+                send_meeting_invitation_email.delay(subject, message, participant_emails)
+            except Exception as e:
+                print(f"[ScheduleMeetingView] Email task enqueue failed: {e}")
+
+        if product and product.webhook_url:
+            try:
+                dispatch_product_webhook.delay(
+                    product.webhook_url,
+                    "meeting.scheduled",
+                    {
+                        "meeting_id": str(meeting.id),
+                        "meeting_code": meeting.meeting_code,
+                        "title": meeting.title,
+                        "scheduled_start": meeting.scheduled_start.isoformat() if meeting.scheduled_start else None,
+                    },
                 )
             except Exception as e:
-                print(f"[ScheduleMeetingView] Email send failed: {e}")
-                # Continue scheduling even if email delivery fails.
+                print(f"[ScheduleMeetingView] Webhook task enqueue failed: {e}")
 
         from django.core.cache import cache
         cache.delete(f"dashboard_meetings:{email.lower()}")
@@ -325,19 +329,13 @@ Meeting Team
     
 
 class ListMeetingsView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey, IsAuthenticated]
 
     def get(self, request):
         from django.db.models import Q
         from django.core.cache import cache
         
-        email = None
-        if request.user and request.user.is_authenticated:
-            email = request.user.email
-            
-        if not email:
-            email = request.query_params.get("email")
-            
+        email = request.user.email
         if not email:
             return Response([], status=status.HTTP_200_OK)
             
@@ -416,7 +414,10 @@ class ListMeetingsView(APIView):
             if isinstance(meeting_ids, str):
                 meeting_ids = [mid.strip() for mid in meeting_ids.split(",") if mid.strip()]
             try:
-                meetings_to_delete = Meeting.objects.filter(id__in=meeting_ids)
+                meetings_to_delete = Meeting.objects.filter(
+                    id__in=meeting_ids,
+                    created_by_user__email__iexact=request.user.email,
+                )
                 emails_to_clear = set()
                 for m in meetings_to_delete:
                     emails_to_clear.add(m.created_by_user.email.lower())
@@ -424,7 +425,7 @@ class ListMeetingsView(APIView):
                         if p.user:
                             emails_to_clear.add(p.user.email.lower())
                             
-                deleted_count, _ = Meeting.objects.filter(id__in=meeting_ids).delete()
+                deleted_count, _ = meetings_to_delete.delete()
                 for e in emails_to_clear:
                     cache.delete(f"dashboard_meetings:{e}")
                     
@@ -446,6 +447,11 @@ class ListMeetingsView(APIView):
             )
         try:
             meeting = Meeting.objects.get(id=meeting_id)
+            if meeting.created_by_user.email.lower() != request.user.email.lower():
+                return Response(
+                    {"error": "Only the meeting host can delete this meeting"},
+                    status=status.HTTP_403_FORBIDDEN
+                )
             emails_to_clear = {meeting.created_by_user.email.lower()}
             for p in getattr(meeting, 'participants', []).all() if hasattr(meeting, 'participants') else []:
                 if p.user:
@@ -467,7 +473,7 @@ class ListMeetingsView(APIView):
 
 class ParticipantStateView(APIView):
 
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey]
 
     def get(self, request, meeting_id, user_id):
         meeting = get_meeting_by_identifier(meeting_id)
@@ -510,7 +516,7 @@ class UpdateParticipantStateView(APIView):
       1. state_changed  — individual participant state
       2. countUpdate    — total number of raised hands in the meeting
     """
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey]
 
     def post(self, request):
         from django.core.cache import cache
@@ -615,16 +621,16 @@ class UpdateParticipantStateView(APIView):
 
 
 class LiveKitTokenView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey, IsAuthenticated]
 
     def post(self, request):
         meeting_id = request.data.get("meeting_id")
-        user_id = request.data.get("user_id")
-        name = request.data.get("name", "Unknown User")
+        user_id = request.data.get("user_id") or request.user.email
+        name = request.data.get("name") or getattr(request.user, "username", None) or "Unknown User"
         role = request.data.get("role", "listener")
 
-        if not meeting_id or not user_id:
-            return Response({"error": "meeting_id and user_id are required"}, status=status.HTTP_400_BAD_REQUEST)
+        if not meeting_id:
+            return Response({"error": "meeting_id is required"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             meeting = Meeting.objects.get(id=meeting_id)
@@ -634,13 +640,13 @@ class LiveKitTokenView(APIView):
         if meeting.status == "completed":
             return Response({"error": "This meeting has ended and cannot be joined again"}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Ensure the user exists in our DB under this meeting's product
-        email = request.data.get("email") or user_id if "@" in str(user_id) else None
+        email = request.user.email
         user = get_user_by_identifier(meeting.product, user_id, name=name, email=email)
 
-        # Check if the user is the host of this meeting. If so, overwrite role to "host"
-        if meeting.created_by_user == user:
+        if meeting.created_by_user.email.lower() == email.lower():
             role = "host"
+        elif role == "host":
+            role = "speaker"
 
         if role not in ["host", "speaker", "listener"]:
             role = "speaker"
@@ -670,7 +676,7 @@ class LiveKitTokenView(APIView):
 
 
 class LiveKitModerationView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey, IsAuthenticated]
 
     def post(self, request):
         meeting_id = request.data.get("meeting_id")
@@ -688,6 +694,9 @@ class LiveKitModerationView(APIView):
             meeting = Meeting.objects.get(id=meeting_id)
         except Meeting.DoesNotExist:
             return Response({"error": "Meeting not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if meeting.created_by_user.email.lower() != request.user.email.lower():
+            return Response({"error": "Only the meeting host can perform moderation actions"}, status=status.HTTP_403_FORBIDDEN)
 
         room_name = meeting.meeting_code
         group_name = f"participants_{str(meeting.id)}"
@@ -772,6 +781,25 @@ class LiveKitWebhookView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        import jwt as pyjwt
+        auth_header = request.headers.get("Authorization", "")
+        token = auth_header.removeprefix("Bearer ").strip() if auth_header.startswith("Bearer ") else auth_header.strip()
+        if not token:
+            return Response({"error": "Missing webhook signature"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        lk_api_key = getattr(settings, "LIVEKIT_API_KEY", "")
+        lk_api_secret = getattr(settings, "LIVEKIT_API_SECRET", "")
+        try:
+            pyjwt.decode(
+                token,
+                lk_api_secret,
+                algorithms=["HS256"],
+                issuer=lk_api_key,
+                options={"verify_aud": False},
+            )
+        except Exception:
+            return Response({"error": "Invalid webhook signature"}, status=status.HTTP_401_UNAUTHORIZED)
+
         event_type = request.data.get("event")
         if not event_type:
             return Response({"error": "No event type"}, status=status.HTTP_400_BAD_REQUEST)
@@ -849,7 +877,7 @@ class LiveKitWebhookView(APIView):
         return Response({"status": "success"}, status=status.HTTP_200_OK)
 
 class ChatMessageView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey]
 
     def get(self, request, meeting_id):
         meeting = get_meeting_by_identifier(meeting_id)
@@ -898,7 +926,7 @@ class ChatMessageView(APIView):
 
 
 class InviteParticipantView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [HasAPIKey, IsAuthenticated]
 
     def post(self, request):
         meeting_id = request.data.get("meeting_id")
@@ -918,15 +946,14 @@ class InviteParticipantView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        if meeting.created_by_user.email.lower() != request.user.email.lower():
+            return Response(
+                {"error": "Only the meeting host can invite participants"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         # 2. Get or create user for this participant under meeting's product
-        # Resolve the canonical raw API key from the stored ProductApiKey linked to
-        # this meeting's product — this guarantees the letter in the URL is always the
-        # same as the one generated at meeting creation, regardless of what header the
-        # caller sends.
-        raw_api_key = getattr(request, 'raw_api_key', None)
-        if not raw_api_key:
-            # Try to get the raw key value from settings (set at startup) or fall back
-            raw_api_key = getattr(settings, "X_API_KEY", None) or "kTh35Mm1gA8lX4StIrpfYIvtmStj2XCUVMm3nIdrnU8"
+        raw_api_key = getattr(request, 'raw_api_key', None) or getattr(settings, "X_API_KEY", None) or ""
 
         product = meeting.product
         # Use filter().first() instead of get_or_create to handle cases where
@@ -979,13 +1006,7 @@ Regards,
 Meeting Team
 """
 
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[email],
-            fail_silently=False,
-        )
+        send_meeting_invitation_email.delay(subject, message, [email])
 
         return Response(
             {"message": "Invitation sent successfully", "meeting_link": meeting_link},

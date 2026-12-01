@@ -8,3 +8,5 @@ django-filter
 channels
 djangorestframework-simplejwt
 daphne
+cryptography
+pyjwt

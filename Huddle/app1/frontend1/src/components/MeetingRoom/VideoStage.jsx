@@ -1,15 +1,12 @@
-import React, { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import {
     MicOff,
     ChevronLeft,
     ChevronRight,
-    ChevronUp,
-    ChevronDown,
     Bot,
     Users,
     Sparkles,
     Pin,
-    GripVertical,
 } from "lucide-react";
 
 // Sub-component for reliable live video streaming & playback
@@ -54,16 +51,6 @@ export const ParticipantVideo = ({ isLocal, localVideoRef, stream, isVideoOn }) 
 };
 
 const VideoStage = ({
-    showParticipantsGrid,
-    setShowParticipantsGrid,
-    showHandRaise,
-    showParticipants,
-    showMenuPage,
-    setShowParticipants,
-    setShowHandRaise,
-    setShowMenuPage,
-    setShowParticipantsList,
-    participantMembers,
     participantName,
     localVideoRef,
     isVideoOn,
@@ -72,7 +59,6 @@ const VideoStage = ({
     remoteVideoStates = {},
     remoteStreams = [],
     roomPeers = {},
-    handRaiseCount = 0,
     handRaisedUsers = {},
     activeSpeakers = [],
     liveParticipants = [],
@@ -81,7 +67,6 @@ const VideoStage = ({
     simulatedBots = [],
     onAddSimulatedBot,
     onSetSimulatedBotCount,
-    onClearSimulatedBots,
     pinnedId = null,
     pinnedScope = "self",
     onPinParticipant,
@@ -219,29 +204,14 @@ const VideoStage = ({
 
     // Track the last active speaker so Spotlight remains stable during speech pauses
     const [lastActiveSpeakerId, setLastActiveSpeakerId] = useState(null);
-
-    useEffect(() => {
-        if (activeSpeakers && activeSpeakers.length > 0) {
-            setLastActiveSpeakerId(String(activeSpeakers[0]));
-        }
-    }, [activeSpeakers]);
+    if (activeSpeakers && activeSpeakers.length > 0 && String(activeSpeakers[0]) !== lastActiveSpeakerId) {
+        setLastActiveSpeakerId(String(activeSpeakers[0]));
+    }
 
     // Floating draggable simulated bots toolbar position & handlers
     const [botBarPos, setBotBarPos] = useState({ x: 0, y: 0 });
     const isDraggingBotBar = useRef(false);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
-
-    const handleBotBarDragStart = (e) => {
-        isDraggingBotBar.current = true;
-        const clientX = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
-        const clientY = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
-        dragStartRef.current = {
-            mouseX: clientX,
-            mouseY: clientY,
-            posX: botBarPos.x,
-            posY: botBarPos.y,
-        };
-    };
 
     useEffect(() => {
         const handlePointerMove = (e) => {
@@ -385,11 +355,10 @@ const VideoStage = ({
         return Math.max(1, Math.ceil(activeParticipants.length / pageSize));
     }, [activeParticipants.length, pageSize]);
 
-    useEffect(() => {
-        if (currentPage >= totalPages) {
-            setCurrentPage(Math.max(0, totalPages - 1));
-        }
-    }, [totalPages, currentPage]);
+    const safeCurrentPage = Math.min(currentPage, Math.max(0, totalPages - 1));
+    if (safeCurrentPage !== currentPage) {
+        setCurrentPage(safeCurrentPage);
+    }
 
     // Touch, wheel, and swipe handlers for slides (mobile swipe up/down, desktop swipe left/right & wheel)
     const touchStartY = useRef(null);
@@ -542,9 +511,9 @@ const VideoStage = ({
 
     const count = pagedParticipants.length;
 
-    const { cols, rows, cardWidth, cardHeight, gap } = useMemo(() => {
-        let targetCols = 1;
-        let screenRows = 1;
+    const { cols, rows, gap } = useMemo(() => {
+        let targetCols;
+        let screenRows;
 
         if (isMobile) {
             // Mobile standard 3:2 layout (up to 6 cards: 3 rows, 2 columns)
@@ -617,20 +586,15 @@ const VideoStage = ({
 
         const availW = Math.max(100, stageSize.width - safePadX * 2);
         const availH = Math.max(100, stageSize.height - safePadY * 2);
-
-        // Compute max width per column to fit targetCols in availW
-        const maxColW = Math.floor((availW - (targetCols - 1) * gridGap) / targetCols);
-        // Compute max height per row to fit screenRows in availH
-        const maxRowH = Math.floor((availH - (screenRows - 1) * gridGap) / screenRows);
+        void availW;
+        void availH;
 
         return {
             cols: targetCols,
             rows: screenRows,
-            cardWidth: maxColW,
-            cardHeight: maxRowH,
             gap: gridGap,
         };
-    }, [count, stageSize, isMobile, simulatedBots, totalPages, maxVisibleTiles]);
+    }, [count, stageSize, isMobile, totalPages, maxVisibleTiles]);
 
     return (
         <div

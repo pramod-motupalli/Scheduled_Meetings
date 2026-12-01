@@ -6,9 +6,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Video, Plus, Calendar, Zap, Copy, Share2, ExternalLink, Mail, Check, Users } from "lucide-react";
+import { Video, Plus, Calendar, Zap, Copy, Share2, ExternalLink, Mail, Check } from "lucide-react";
 import AdvanceSchedule from "@/components/schedule/AdvanceSchedule";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { microserviceApi } from "@/services/api";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
@@ -65,7 +65,7 @@ export default function CreateHuddle({ onAddSession, onCancelSession }) {
         const data = response.data;
         const company = "huddle";
         const letter = "a";
-        const keyToUse = apiKey || "kTh35Mm1gA8lX4StIrpfYIvtmStj2XCUVMm3nIdrnU8";
+        const keyToUse = apiKey || "";
         const meetingId = data.meeting_id;
         
         const path = data.meeting_path || `/${company}/${letter}/${keyToUse}/${meetingId}`;
@@ -120,7 +120,6 @@ export default function CreateHuddle({ onAddSession, onCancelSession }) {
 
     try {
       setInviting(true);
-      const apiKey = import.meta.env.VITE_X_API_KEY || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
       const invitePromises = emails.map(async (singleEmail) => {
         return microserviceApi.post(
           "/api/meeting/invite/",
@@ -146,7 +145,7 @@ export default function CreateHuddle({ onAddSession, onCancelSession }) {
     try {
       const url = new URL(instantMeetingLink);
       navigate(url.pathname);
-    } catch (e) {
+    } catch {
       navigate(`/lobby/${instantMeetingId}`);
     }
   };

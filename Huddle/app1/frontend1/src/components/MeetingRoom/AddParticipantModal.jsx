@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import {
     Dialog,
     DialogContent,
@@ -13,19 +13,20 @@ import toast from "react-hot-toast";
 
 const STORAGE_KEY = (meetingId) => `invited_participants_${meetingId}`;
 
+const getStoredInvited = (meetingId) => {
+    if (!meetingId) return [];
+    try {
+        const stored = localStorage.getItem(STORAGE_KEY(meetingId));
+        return stored ? JSON.parse(stored) : [];
+    } catch {
+        return [];
+    }
+};
+
 export default function AddParticipantModal({ open, setOpen, meetingId }) {
     const [email, setEmail] = useState("");
     const [loading, setLoading] = useState(false);
-    const [invitedList, setInvitedList] = useState([]);
-
-    useEffect(() => {
-        if (open && meetingId) {
-            try {
-                const stored = localStorage.getItem(STORAGE_KEY(meetingId));
-                if (stored) setInvitedList(JSON.parse(stored));
-            } catch { /* ignore */ }
-        }
-    }, [open, meetingId]);
+    const [invitedList, setInvitedList] = useState(() => getStoredInvited(meetingId));
 
     const persistInvited = (list) => {
         try {

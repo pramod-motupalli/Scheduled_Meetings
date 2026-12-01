@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { X, Sparkles, LayoutGrid } from "lucide-react";
+import { useState } from "react";
+import { X, LayoutGrid } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export const AdjustViewModal = ({
@@ -16,14 +16,6 @@ export const AdjustViewModal = ({
     const [tempLayoutMode, setTempLayoutMode] = useState(layoutMode);
     const [tempMaxTiles, setTempMaxTiles] = useState(maxTiles);
     const [tempHideNonVideo, setTempHideNonVideo] = useState(hideNonVideo);
-
-    useEffect(() => {
-        if (isOpen) {
-            setTempLayoutMode(layoutMode);
-            setTempMaxTiles(maxTiles);
-            setTempHideNonVideo(hideNonVideo);
-        }
-    }, [isOpen, layoutMode, maxTiles, hideNonVideo]);
 
     if (!isOpen) return null;
 

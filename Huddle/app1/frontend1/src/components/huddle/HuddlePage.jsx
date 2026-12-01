@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import SessionCard from "./SessionCard";
 import CreateHuddle from "./CreateHuddle";
 import ScheduledMeetings from "./ScheduledMeetings";
@@ -11,8 +11,6 @@ import AISummaryCard from "@/components/chat/AISummaryCard";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -64,8 +62,6 @@ export default function HuddlePage() {
     }
 
     try {
-      const token = localStorage.getItem("token");
-      const apiKey = import.meta.env.VITE_X_API_KEY || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
       const res = await microserviceApi.delete("/api/meetings/", {
         data: {
           meeting_ids: Array.from(selectedMeetings)
@@ -92,8 +88,8 @@ export default function HuddlePage() {
       try {
         const url = new URL(path);
         path = url.pathname;
-      } catch (e) {
-        // Fallback
+      } catch {
+        // Fallback to raw path
       }
     }
     const parts = path.replace(/^\/|\/$/g, "").split("/");
@@ -126,7 +122,7 @@ export default function HuddlePage() {
 
       if (res.status === 200 && res.data?.id) {
         const company = res.data.company || "huddle";
-        const apiKey = res.data.api_key || "kTh35Mm1gA8lX4StIrpfYIvtmStj2XCUVMm3nIdrnU8";
+        const apiKey = res.data.api_key || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
         // Exact format: company/letter/api_key/meeting_id
         navigate(`/${company}/a/${apiKey}/${res.data.id}`);
       } else {
@@ -142,8 +138,6 @@ export default function HuddlePage() {
   useEffect(() => {
     const fetchDbMeetings = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const apiKey = import.meta.env.VITE_X_API_KEY || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
         const email = localStorage.getItem("email");
         const params = {};
         if (email) {
@@ -177,7 +171,7 @@ export default function HuddlePage() {
     })
     .map(m => ({
       id: m.id,
-      project: "PROJECT STARLIGHT",
+      project: m.company ? m.company.toUpperCase() : "HUDDLE",
       title: m.title,
       description: m.description || (m.title === "Instant Huddle" ? "Quick instant meeting." : "Active scheduled huddle."),
       time: m.is_ongoing ? "Live Now" : "Ready to Join",
@@ -191,7 +185,7 @@ export default function HuddlePage() {
     .filter(m => m.is_completed)
     .map(m => ({
       id: m.id,
-      project: "PROJECT STARLIGHT",
+      project: m.company ? m.company.toUpperCase() : "HUDDLE",
       title: m.title,
       description: m.description || "Completed huddle session.",
       time: m.datetime ? new Date(m.datetime).toLocaleDateString() : "Ended",
@@ -214,14 +208,8 @@ export default function HuddlePage() {
   }
 
   const location = useLocation();
-
-  const [showThankYouDialog, setShowThankYouDialog] = useState(false);
-
-  useEffect(() => {
-    if (location.state?.showThankYouDialog) {
-      setShowThankYouDialog(true);
-    }
-  }, [location.state]);
+  const [dismissedThankYou, setDismissedThankYou] = useState(false);
+  const showThankYouDialog = Boolean(location.state?.showThankYouDialog) && !dismissedThankYou;
 
   useEffect(() => {
     if (!sessionStorage.getItem("instant_meeting_cutoff")) {
@@ -376,7 +364,7 @@ export default function HuddlePage() {
 
 
 
-      <Dialog open={showThankYouDialog} onOpenChange={setShowThankYouDialog}>
+      <Dialog open={showThankYouDialog} onOpenChange={(open) => { if (!open) setDismissedThankYou(true); }}>
         <DialogContent className="w-[500px] p-0 bg-white border border-gray-200 rounded-xl shadow-md">
           <div className="p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-2">
@@ -391,7 +379,7 @@ export default function HuddlePage() {
               <Button
                 variant="outline"
                 className="border-[#002266] text-[#002266] hover:bg-[#002266] hover:text-white cursor-pointer"
-                onClick={() => setShowThankYouDialog(false)}
+                onClick={() => setDismissedThankYou(true)}
               >
                 Leave
               </Button>
@@ -399,7 +387,7 @@ export default function HuddlePage() {
               <Button
                 className="bg-[#1E2B72] hover:bg-[#17215A] text-white cursor-pointer"
                 onClick={() => {
-                  setShowThankYouDialog(false);
+                  setDismissedThankYou(true);
                   navigate("/meeting");
                 }}
               >

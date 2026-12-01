@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +8,7 @@ import {
 import { Button } from "../ui/button";
 import toast from "react-hot-toast";
 import { Copy, Calendar, Users, RefreshCw, Trash2 } from "lucide-react";
-import api, { microserviceApi } from "../../services/api";
+import { microserviceApi } from "../../services/api";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 export default function ScheduledMeetings({ refreshTrigger }) {
@@ -18,9 +17,6 @@ export default function ScheduledMeetings({ refreshTrigger }) {
   const [error, setError] = useState("");
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-
-  const token = localStorage.getItem("token");
-  const apiKey = import.meta.env.VITE_X_API_KEY || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
 
   const fetchMeetings = async () => {
     try {
@@ -55,7 +51,33 @@ export default function ScheduledMeetings({ refreshTrigger }) {
   };
 
   useEffect(() => {
-    fetchMeetings();
+    let active = true;
+    const load = async () => {
+      try {
+        const email = localStorage.getItem("email");
+        const params = {};
+        if (email) {
+          params["email"] = email;
+        }
+        const response = await microserviceApi.get("/api/meetings/", { params });
+        const sortedMeetings = [...response.data].sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+        const filteredMeetings = sortedMeetings.filter(
+          (m) =>
+            m.title !== "Instant Huddle" &&
+            m.db_status === "scheduled" &&
+            !m.is_ongoing &&
+            !m.is_completed
+        );
+        if (active) setMeetings(filteredMeetings);
+      } catch (err) {
+        console.error(err);
+        if (active) setError("Failed to load scheduled meetings.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => { active = false; };
   }, [refreshTrigger]);
 
   const handleRowClick = (meeting) => {
@@ -79,7 +101,7 @@ export default function ScheduledMeetings({ refreshTrigger }) {
       toast.success("Copied!", {
         duration: 2000,
       });
-    } catch (err) {
+    } catch {
       toast.error("Failed to copy link");
     }
   };

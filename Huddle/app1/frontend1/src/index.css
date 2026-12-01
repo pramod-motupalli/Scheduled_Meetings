@@ -17,15 +17,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Copy Resistance System */
-* {
+/* Restore standard text selection for accessibility and copy-paste */
+.no-select {
   user-select: none;
   -webkit-user-select: none;
-}
-
-input, textarea, select, [contenteditable="true"], .selectable, [select-all] {
-  user-select: text !important;
-  -webkit-user-select: text !important;
 }
 
 /* Soft Premium Selection (Removes ugly bright blue browser default) */

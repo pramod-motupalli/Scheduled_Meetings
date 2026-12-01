@@ -1,37 +1,37 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Redo2 } from "lucide-react";
 
 const navItems = [
   { image: "/LayoutDashboard.svg", label: "Dashboard" },
 ];
 
+const getInitialUser = () => {
+  const token = localStorage.getItem("token");
+  let email = localStorage.getItem("email") || "host@example.com";
+  let name = localStorage.getItem("name") || localStorage.getItem("username") || "Host User";
+  let role = "Host";
+
+  if (token) {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      const decoded = JSON.parse(jsonPayload);
+      if (decoded.email) email = decoded.email;
+      if (decoded.name) name = decoded.name;
+      if (decoded.role) role = decoded.role;
+    } catch (e) {
+      console.warn("Could not decode token", e);
+    }
+  }
+  return { name, email, role: role === "host" || role === "super_admin" ? "Host" : role };
+};
+
 export default function Sidebar() {
   const [active, setActive] = useState("Dashboard");
-  const [user, setUser] = useState({ name: "Host User", email: "host@example.com", role: "Host" });
-
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    let email = localStorage.getItem("email") || "host@example.com";
-    let name = localStorage.getItem("name") || localStorage.getItem("username") || "Host User";
-    let role = "Host";
-
-    if (token) {
-      try {
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-        const decoded = JSON.parse(jsonPayload);
-        if (decoded.email) email = decoded.email;
-        if (decoded.name) name = decoded.name;
-        if (decoded.role) role = decoded.role;
-      } catch (e) {
-        console.warn("Could not decode token", e);
-      }
-    }
-    setUser({ name, email, role: role === "host" || role === "super_admin" ? "Host" : role });
-  }, []);
+  const [user] = useState(getInitialUser);
 
   return (
     <aside className="w-16 bg-gradient-to-b from-[#001744] via-[#002266] to-[#001030] flex flex-col items-center py-4 gap-6 z-10 shadow-[4px_0_24px_rgba(0,0,0,0.15)] transition-all duration-300">
@@ -77,7 +77,7 @@ export default function Sidebar() {
       <div className="w-[64px] h-[64px] flex items-center justify-center relative cursor-pointer group">
         <div className="w-[44px] h-[44px] flex items-center justify-center rounded-full bg-white/5 border border-white/10 group-hover:border-white/20 group-hover:scale-105 group-hover:ring-2 group-hover:ring-blue-400 group-hover:ring-offset-2 group-hover:ring-offset-[#001030] transition-all duration-300">
           <img
-            src="profile.svg"
+            src="/profile.svg"
             alt="profile"
             className="w-[32px] h-[32px] rounded-full object-cover"
           />
@@ -88,7 +88,7 @@ export default function Sidebar() {
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-indigo-55 border border-indigo-100 flex items-center justify-center overflow-hidden shrink-0">
               <img
-                src="profile.svg"
+                src="/profile.svg"
                 alt="profile"
                 className="w-10 h-10 rounded-full object-cover"
               />

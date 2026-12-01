@@ -30,6 +30,9 @@ function LoginAuth() {
 
             if (response.data.token) {
                 localStorage.setItem("token", response.data.token);
+                if (response.data.refresh) {
+                    localStorage.setItem("refresh", response.data.refresh);
+                }
                 localStorage.setItem("user_id", response.data.user_id || "");
                 localStorage.setItem("email", response.data.email || "");
                 localStorage.setItem("username", response.data.username || "");
@@ -47,7 +50,9 @@ function LoginAuth() {
 
                     try {
                         pending = JSON.parse(pendingMeetingStr);
-                    } catch (e) { }
+                    } catch {
+                        // Ignore non-JSON pending meeting string
+                    }
 
                     if (typeof pending === "string") {
                         sessionStorage.setItem("meeting_authenticated", "true");

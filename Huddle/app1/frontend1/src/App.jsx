@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { lazy, Suspense } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -8,10 +8,9 @@ import {
 } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
-// Pages
-
-import Meeting from "./components/MeetingRoom/Meeting";
-import MeetingLobby from "./pages/MeetingLobby";
+// Pages (lazy-load heavy WebRTC/LiveKit room components)
+const Meeting = lazy(() => import("./components/MeetingRoom/Meeting"));
+const MeetingLobby = lazy(() => import("./pages/MeetingLobby"));
 import LoginAuth from "./pages/LoginAuth";
 import SignupAuth from "./pages/SignupAuth";
 import AuthReturn from "./pages/AuthReturn";
@@ -60,7 +59,7 @@ const isTokenExpired = (token) => {
     const payload = JSON.parse(jsonPayload);
     if (!payload.exp) return false;
     return Date.now() >= payload.exp * 1000;
-  } catch (e) {
+  } catch {
     return true;
   }
 };
@@ -134,6 +133,7 @@ function App() {
       <Toaster position="top-right" />
 
       <Router>
+        <Suspense fallback={<div className="flex h-screen items-center justify-center text-sm text-slate-500">Loading...</div>}>
         <Routes>
           {/* Redirect */}
           <Route
@@ -165,8 +165,22 @@ function App() {
             }
           />
 
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <Settings />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/thank-you" element={<ThankYou />} />
 
           <Route
@@ -271,18 +285,10 @@ function App() {
             }
           />
 
-          <Route
-            path="/:meetingCode/:meetingId"
-            element={
-              <ProtectedRoute>
-                <MeetingLobby />
-              </ProtectedRoute>
-            }
-          />
-
           {/* 404 */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </Router>
     </>
   );

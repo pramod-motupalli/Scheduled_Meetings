@@ -22,35 +22,36 @@ api.interceptors.request.use(
   }
 );
 
-api.interceptors.response.use(
-  (response) => {
-    return response;
-  },
-  async (error) => {
-    const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-      try {
-        const refreshToken = localStorage.getItem("refresh");
-        if (refreshToken) {
-          const res = await axios.post(`/api/auth/refresh/`, { refresh: refreshToken });
-          if (res.data && res.data.access) {
-            localStorage.setItem("token", res.data.access);
-            originalRequest.headers.Authorization = `Bearer ${res.data.access}`;
-            return api(originalRequest);
+const attachRefreshInterceptor = (instance) => {
+  instance.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const originalRequest = error.config;
+      if (error.response?.status === 401 && !originalRequest?._retry) {
+        originalRequest._retry = true;
+        try {
+          const refreshToken = localStorage.getItem("refresh");
+          if (refreshToken) {
+            const res = await axios.post(`/api/auth/refresh/`, { refresh: refreshToken });
+            if (res.data && res.data.access) {
+              localStorage.setItem("token", res.data.access);
+              originalRequest.headers.Authorization = `Bearer ${res.data.access}`;
+              return instance(originalRequest);
+            }
           }
+        } catch (refreshError) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("refresh");
+          window.location.href = "/login";
+          return Promise.reject(refreshError);
         }
-      } catch (refreshError) {
-        // Refresh token is expired or invalid
-        localStorage.removeItem("token");
-        localStorage.removeItem("refresh");
-        window.location.href = "/login";
-        return Promise.reject(refreshError);
       }
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
-  }
-);
+  );
+};
+
+attachRefreshInterceptor(api);
 
 export const microserviceApi = axios.create({
   baseURL: "",  // relative; all /api/* calls are proxied to :8000 by Vite
@@ -67,8 +68,9 @@ microserviceApi.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
     
-    // Automatically attach X-Api-Key to microservice API calls
-    const apiKey = import.meta.env.VITE_X_API_KEY || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
+    // X-Api-Key is injected by the API Gateway for first-party traffic.
+    // Only attach if explicitly provided in sessionStorage for developer testing.
+    const apiKey = sessionStorage.getItem("api_key") || "";
     if (apiKey && apiKey !== "null" && apiKey !== "undefined") {
       config.headers["X-Api-Key"] = apiKey;
     }
@@ -80,13 +82,6 @@ microserviceApi.interceptors.request.use(
   }
 );
 
-microserviceApi.interceptors.response.use(
-  (response) => {
-    return response;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+attachRefreshInterceptor(microserviceApi);
 
 export default api;
