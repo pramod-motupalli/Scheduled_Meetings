@@ -1,11 +1,57 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useRef } from "react";
 import {
     MicOff,
-    VideoOff,
-    User,
     ChevronLeft,
     ChevronRight,
+    ChevronUp,
+    ChevronDown,
+    Bot,
+    Users,
+    Sparkles,
+    Pin,
+    GripVertical,
 } from "lucide-react";
+
+// Sub-component for reliable live video streaming & playback
+export const ParticipantVideo = ({ isLocal, localVideoRef, stream, isVideoOn }) => {
+    const videoElementRef = useRef(null);
+
+    useEffect(() => {
+        const attachStream = () => {
+            const el = videoElementRef.current;
+            if (!el) return;
+
+            const targetStream = isLocal
+                ? localVideoRef?.current?.srcObject
+                : stream;
+
+            if (targetStream && el.srcObject !== targetStream) {
+                el.srcObject = targetStream;
+                el.play().catch(() => {});
+            }
+        };
+
+        attachStream();
+        // Poll briefly during initial WebRTC / camera negotiation
+        const interval = setInterval(attachStream, 250);
+        const timer = setTimeout(() => clearInterval(interval), 4000);
+
+        return () => {
+            clearInterval(interval);
+            clearTimeout(timer);
+        };
+    }, [isLocal, localVideoRef, stream, isVideoOn]);
+
+    return (
+        <video
+            ref={videoElementRef}
+            autoPlay
+            muted={isLocal}
+            playsInline
+            className="absolute inset-0 w-full h-full object-cover object-[center_20%] z-0 transform -scale-x-100"
+        />
+    );
+};
 
 const VideoStage = ({
     showParticipantsGrid,
@@ -32,6 +78,19 @@ const VideoStage = ({
     liveParticipants = [],
     userId,
     activeReactions = {},
+    simulatedBots = [],
+    onAddSimulatedBot,
+    onSetSimulatedBotCount,
+    onClearSimulatedBots,
+    pinnedId = null,
+    pinnedScope = "self",
+    onPinParticipant,
+    onUnpin,
+    isAdmin = false,
+    onMuteParticipant,
+    layoutMode = "auto",
+    maxTiles = 8,
+    hideNonVideo = false,
 }) => {
     // ==========================================
     // 1. LIVE SYNCHRONIZED PARTICIPANTS
@@ -45,16 +104,17 @@ const VideoStage = ({
         list.push({
             id: "local-user",
             realUserId: userId,
-            name: `${participantName} (You)`,
+            name: `${participantName || "User"} (You)`,
             isLocal: true,
             stream: null,
             micOn: isMicOn,
+            videoOn: isVideoOn,
         });
         seenUserIds.add(userId);
         seenIds.add("local-user");
 
         // Add Remote Users from the server-authoritative liveParticipants list
-        const remoteParticipants = liveParticipants.filter(
+        const remoteParticipants = (liveParticipants || []).filter(
             (p) => p.user_id !== userId,
         );
 
@@ -76,14 +136,13 @@ const VideoStage = ({
             const cleanName = p.name
                 ? p.name.replace(/_[a-zA-Z0-9]{5}$/, "")
                 : "Remote User";
+
             list.push({
                 id: cleanId,
                 realUserId: cleanUserId,
                 name: cleanName,
                 isLocal: false,
                 stream: rStream ? rStream.stream : null,
-                // Fallback to backend state if LiveKit state isn't available yet,
-                // or default to false (muted) if no track exists.
                 micOn:
                     remoteMicStates[p.user_id] !== undefined
                         ? remoteMicStates[p.user_id]
@@ -95,6 +154,34 @@ const VideoStage = ({
             });
         });
 
+        // Ensure all simulated bots are explicitly included in stage
+        (simulatedBots || []).forEach((bot) => {
+            if (seenUserIds.has(bot.user_id) || seenIds.has(`bot-${bot.user_id}`)) {
+                return;
+            }
+            seenUserIds.add(bot.user_id);
+            seenIds.add(`bot-${bot.user_id}`);
+            list.push({
+                id: `bot-${bot.user_id}`,
+                realUserId: bot.user_id,
+                name: bot.name,
+                isLocal: false,
+                stream: null,
+                micOn: bot.mic_on !== undefined ? bot.mic_on : true,
+                videoOn: false,
+            });
+        });
+
+        if (hideNonVideo) {
+            return list.filter(
+                (p) =>
+                    p.isLocal ||
+                    p.videoOn ||
+                    String(p.realUserId) === String(pinnedId) ||
+                    String(p.id) === String(pinnedId),
+            );
+        }
+
         return list;
     }, [
         participantName,
@@ -103,52 +190,298 @@ const VideoStage = ({
         remoteStreams,
         roomPeers,
         isMicOn,
+        isVideoOn,
         remoteMicStates,
         remoteVideoStates,
+        simulatedBots,
+        hideNonVideo,
+        pinnedId,
     ]);
 
     // ==========================================
-    // 2. PAGINATION & ROW LOGIC
+    // 2. RESPONSIVE BREAKPOINT & MOBILE PAGINATION
+    // Standard Mobile Grid: 3 rows x 2 cols (max 6 participants per page)
     // ==========================================
-    const [currentPage, setCurrentPage] = useState(0);
-    // Track mobile view
-    const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+    const [windowWidth, setWindowWidth] = useState(
+        typeof window !== "undefined" ? window.innerWidth : 1200
+    );
+
     useEffect(() => {
-        const checkMobile = () => setIsMobile(window.innerWidth < 768);
-        window.addEventListener('resize', checkMobile);
-        return () => window.removeEventListener('resize', checkMobile);
+        const handleResize = () => setWindowWidth(window.innerWidth);
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
     }, []);
 
-    const PAGE_SIZE = isMobile ? 2 : 9;
+    const isMobile = windowWidth < 768;
 
-    const totalPages = Math.max(
-        1,
-        Math.ceil(activeParticipants.length / PAGE_SIZE),
-    );
-    const clampedPage = Math.max(0, Math.min(currentPage, totalPages - 1));
-    const startIndex = clampedPage * PAGE_SIZE;
-    const endIndex = startIndex + PAGE_SIZE;
-    const [pagedParticipants, setPagedParticipants] = useState([]);
+    // Slide Pagination (Mobile 3:2 standard = 6; Desktop = maxTiles)
+    const [currentPage, setCurrentPage] = useState(0);
+
+    // Track the last active speaker so Spotlight remains stable during speech pauses
+    const [lastActiveSpeakerId, setLastActiveSpeakerId] = useState(null);
 
     useEffect(() => {
-        setPagedParticipants(activeParticipants.slice(startIndex, endIndex));
-    }, [activeParticipants, startIndex, endIndex]);
+        if (activeSpeakers && activeSpeakers.length > 0) {
+            setLastActiveSpeakerId(String(activeSpeakers[0]));
+        }
+    }, [activeSpeakers]);
 
-    const canGoLeft = clampedPage > 0;
-    const canGoRight = clampedPage < totalPages - 1;
+    // Floating draggable simulated bots toolbar position & handlers
+    const [botBarPos, setBotBarPos] = useState({ x: 0, y: 0 });
+    const isDraggingBotBar = useRef(false);
+    const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+
+    const handleBotBarDragStart = (e) => {
+        isDraggingBotBar.current = true;
+        const clientX = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+        const clientY = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+        dragStartRef.current = {
+            mouseX: clientX,
+            mouseY: clientY,
+            posX: botBarPos.x,
+            posY: botBarPos.y,
+        };
+    };
 
     useEffect(() => {
-        setCurrentPage((prev) => Math.max(0, Math.min(prev, totalPages - 1)));
-    }, [totalPages]);
+        const handlePointerMove = (e) => {
+            if (!isDraggingBotBar.current) return;
+            const clientX = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+            const clientY = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+            const dx = clientX - dragStartRef.current.mouseX;
+            const dy = clientY - dragStartRef.current.mouseY;
+            setBotBarPos({
+                x: dragStartRef.current.posX + dx,
+                y: dragStartRef.current.posY + dy,
+            });
+        };
 
+        const handlePointerUp = () => {
+            isDraggingBotBar.current = false;
+        };
+
+        window.addEventListener("pointermove", handlePointerMove);
+        window.addEventListener("pointerup", handlePointerUp);
+        window.addEventListener("touchmove", handlePointerMove);
+        window.addEventListener("touchend", handlePointerUp);
+        return () => {
+            window.removeEventListener("pointermove", handlePointerMove);
+            window.removeEventListener("pointerup", handlePointerUp);
+            window.removeEventListener("touchmove", handlePointerMove);
+            window.removeEventListener("touchend", handlePointerUp);
+        };
+    }, [botBarPos]);
+
+    // Active Spotlight / Dominant participant
+    const dominantParticipant = useMemo(() => {
+        // In Spotlight mode: ACTIVE SPEAKER has the absolute highest priority!
+        if (layoutMode === "spotlight") {
+            // 1. Current active speaker
+            if (activeSpeakers && activeSpeakers.length > 0) {
+                const speaker = activeParticipants.find(
+                    (p) =>
+                        activeSpeakers.includes(p.realUserId) ||
+                        activeSpeakers.includes(p.id) ||
+                        activeSpeakers.some(
+                            (s) =>
+                                String(p.realUserId) === String(s) ||
+                                String(p.id) === String(s) ||
+                                String(p.realUserId).includes(String(s)) ||
+                                String(p.id).includes(String(s)),
+                        ),
+                );
+                if (speaker) return speaker;
+            }
+
+            // 2. Most recent active speaker (sticky during brief sentence pauses)
+            if (lastActiveSpeakerId) {
+                const lastSpeaker = activeParticipants.find(
+                    (p) =>
+                        String(p.realUserId) === lastActiveSpeakerId ||
+                        String(p.id) === lastActiveSpeakerId ||
+                        String(p.realUserId).includes(lastActiveSpeakerId) ||
+                        String(p.id).includes(lastActiveSpeakerId),
+                );
+                if (lastSpeaker) return lastSpeaker;
+            }
+
+            // 3. Pinned participant if set
+            if (pinnedId) {
+                const pinned = activeParticipants.find(
+                    (p) =>
+                        String(p.realUserId) === String(pinnedId) ||
+                        String(p.id) === String(pinnedId),
+                );
+                if (pinned) return pinned;
+            }
+
+            // 4. First remote attendee or self
+            return (
+                activeParticipants.find((p) => !p.isLocal) ||
+                activeParticipants[0] ||
+                null
+            );
+        }
+
+        // Auto / Sidebar mode:
+        if (pinnedId) {
+            const found = activeParticipants.find(
+                (p) =>
+                    String(p.realUserId) === String(pinnedId) ||
+                    String(p.id) === String(pinnedId),
+            );
+            if (found) return found;
+        }
+        if (activeSpeakers && activeSpeakers.length > 0) {
+            const speaker = activeParticipants.find(
+                (p) =>
+                    activeSpeakers.includes(p.realUserId) ||
+                    activeSpeakers.includes(p.id) ||
+                    activeSpeakers.some(
+                        (s) =>
+                            String(p.realUserId) === String(s) ||
+                            String(p.id) === String(s) ||
+                            String(p.realUserId).includes(String(s)) ||
+                            String(p.id).includes(String(s)),
+                    ),
+            );
+            if (speaker) return speaker;
+        }
+        return (
+            activeParticipants.find((p) => !p.isLocal) ||
+            activeParticipants[0] ||
+            null
+        );
+    }, [layoutMode, pinnedId, activeSpeakers, lastActiveSpeakerId, activeParticipants]);
+
+    // Pinned / Spotlight participant resolution based on layoutMode
+    const pinnedParticipant = useMemo(() => {
+        if (layoutMode === "spotlight") return dominantParticipant;
+        if (layoutMode === "sidebar") return dominantParticipant;
+        if (layoutMode === "tiled") return null; // In Tiled mode, show balanced grid
+        // Auto mode: If someone is pinned, show sidebar; otherwise grid
+        if (!pinnedId) return null;
+        return activeParticipants.find(
+            (p) =>
+                String(p.realUserId) === String(pinnedId) ||
+                String(p.id) === String(pinnedId),
+        );
+    }, [layoutMode, dominantParticipant, pinnedId, activeParticipants]);
+
+    const otherParticipants = useMemo(() => {
+        if (!pinnedParticipant) return activeParticipants;
+        return activeParticipants.filter(
+            (p) =>
+                String(p.realUserId) !== String(pinnedParticipant.realUserId) &&
+                String(p.id) !== String(pinnedParticipant.id),
+        );
+    }, [pinnedParticipant, activeParticipants]);
+
+    // Slide sizing: mobile = 6 (3:2), desktop = maxVisibleTiles (default 8 = 2:4 ratio)
+    const maxVisibleTiles = maxTiles || 8;
+    const pageSize = isMobile ? 6 : maxVisibleTiles;
+
+    const totalPages = useMemo(() => {
+        return Math.max(1, Math.ceil(activeParticipants.length / pageSize));
+    }, [activeParticipants.length, pageSize]);
+
+    useEffect(() => {
+        if (currentPage >= totalPages) {
+            setCurrentPage(Math.max(0, totalPages - 1));
+        }
+    }, [totalPages, currentPage]);
+
+    // Touch, wheel, and swipe handlers for slides (mobile swipe up/down, desktop swipe left/right & wheel)
+    const touchStartY = useRef(null);
+    const touchStartX = useRef(null);
+    const wheelLockRef = useRef(false);
+
+    const handleTouchStart = (e) => {
+        if (totalPages <= 1 || pinnedParticipant) return;
+        touchStartY.current = e.touches[0].clientY;
+        touchStartX.current = e.touches[0].clientX;
+    };
+
+    const handleTouchEnd = (e) => {
+        if (totalPages <= 1 || pinnedParticipant || touchStartY.current === null) return;
+        const endY = e.changedTouches[0].clientY;
+        const endX = e.changedTouches[0].clientX;
+        const diffY = touchStartY.current - endY;
+        const diffX = touchStartX.current - endX;
+
+        if (isMobile) {
+            // Mobile: swipe UP for next slide, DOWN for previous slide
+            if (Math.abs(diffY) > 35 && Math.abs(diffY) > Math.abs(diffX) * 1.2) {
+                if (diffY > 0) {
+                    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+                } else {
+                    setCurrentPage((prev) => Math.max(0, prev - 1));
+                }
+            }
+        } else {
+            // Desktop touch/trackpad: horizontal or vertical swipe
+            if (Math.abs(diffX) > 35) {
+                if (diffX > 0) {
+                    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+                } else {
+                    setCurrentPage((prev) => Math.max(0, prev - 1));
+                }
+            } else if (Math.abs(diffY) > 35) {
+                if (diffY > 0) {
+                    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+                } else {
+                    setCurrentPage((prev) => Math.max(0, prev - 1));
+                }
+            }
+        }
+        touchStartY.current = null;
+        touchStartX.current = null;
+    };
+
+    const handleWheel = (e) => {
+        if (totalPages <= 1 || pinnedParticipant || wheelLockRef.current) return;
+        const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        if (Math.abs(delta) > 25) {
+            wheelLockRef.current = true;
+            setTimeout(() => { wheelLockRef.current = false; }, 350);
+            if (delta > 0) {
+                setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+            } else {
+                setCurrentPage((prev) => Math.max(0, prev - 1));
+            }
+        }
+    };
+
+    // Keyboard navigation (ArrowLeft/ArrowRight, PageUp/PageDown)
+    useEffect(() => {
+        if (totalPages <= 1 || pinnedParticipant) return;
+        const handleKeyDown = (e) => {
+            if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+            if (e.key === "ArrowLeft" || e.key === "PageUp") {
+                setCurrentPage((p) => Math.max(0, p - 1));
+            } else if (e.key === "ArrowRight" || e.key === "PageDown") {
+                setCurrentPage((p) => Math.min(totalPages - 1, p + 1));
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [totalPages, pinnedParticipant]);
+
+    // Current slide participants slice
+    const pagedParticipants = useMemo(() => {
+        const start = currentPage * pageSize;
+        return activeParticipants.slice(start, start + pageSize);
+    }, [currentPage, pageSize, activeParticipants]);
+
+    // ==========================================
+    // 3. COLOR PALETTE (ORIGINAL)
+    // ==========================================
     const getParticipantInitials = (name) => {
         if (!name) return "U";
-        const cleanName = name.replace(" (You)", "");
-        const parts = cleanName.trim().split(/\s+/);
+        const cleanName = name.replace(" (You)", "").trim();
+        const parts = cleanName.split(/\s+/);
         if (parts.length > 1) return (parts[0][0] + parts[1][0]).toUpperCase();
-        return cleanName
-            .substring(0, Math.min(2, cleanName.length))
-            .toUpperCase();
+        return cleanName.substring(0, Math.min(2, cleanName.length)).toUpperCase();
     };
 
     const getParticipantTheme = (index) => {
@@ -163,58 +496,147 @@ const VideoStage = ({
         return themes[index % themes.length];
     };
 
-    const getRowSizes = (count) => {
-        if (count <= 0) return [];
+    // ==========================================
+    // 4. AUTO-SCALABLE ZERO-CUT GRID CALCULATOR
+    // Ratio progression:
+    // 1:1, 1:2, 1:3, 2:2, 2:3, 2:4, 2:5, 2:6, 3:4, 3:5, 3:6...
+    // Fills container width with zero cuts & no scrolling
+    // ==========================================
+    const outerStageRef = useRef(null);
+    const [stageSize, setStageSize] = useState({
+        width: typeof window !== "undefined" ? window.innerWidth : 1200,
+        height: typeof window !== "undefined" ? window.innerHeight - 140 : 600,
+    });
+
+    useEffect(() => {
+        const el = outerStageRef.current;
+        if (!el) return;
+        let rafId = null;
+
+        const observer = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                const { width, height } = entry.contentRect;
+                if (width > 50 && height > 50) {
+                    cancelAnimationFrame(rafId);
+                    rafId = requestAnimationFrame(() => {
+                        setStageSize((prev) => {
+                            if (
+                                Math.abs(prev.width - width) < 4 &&
+                                Math.abs(prev.height - height) < 4
+                            ) {
+                                return prev;
+                            }
+                            return { width, height };
+                        });
+                    });
+                }
+            }
+        });
+
+        observer.observe(el);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(rafId);
+        };
+    }, []);
+
+    const count = pagedParticipants.length;
+
+    const { cols, rows, cardWidth, cardHeight, gap } = useMemo(() => {
+        let targetCols = 1;
+        let screenRows = 1;
 
         if (isMobile) {
-            if (count === 1) return [1];
-            if (count === 2) return [1, 1]; // 2 rows of 1
-            if (count === 3) return [1, 2]; // 1 row of 1, 1 row of 2
-            if (count === 4) return [2, 2];
-            if (count === 5) return [2, 3]; // 2 top, 3 bottom (small on mobile, but acceptable)
-            if (count === 6) return [2, 2, 2]; // 3 rows of 2
-            if (count === 7) return [2, 2, 3];
-            if (count === 8) return [2, 2, 2, 2];
-            if (count >= 9) return [2, 2, 2, 2]; // Paginated anyway
+            // Mobile standard 3:2 layout (up to 6 cards: 3 rows, 2 columns)
+            if (count <= 1) {
+                targetCols = 1; screenRows = 1;
+            } else if (count === 2) {
+                targetCols = 1; screenRows = 2;
+            } else if (count <= 4) {
+                targetCols = 2; screenRows = 2;
+            } else {
+                targetCols = 2; screenRows = 3; // 3:2 standard (5 or 6 participants)
+            }
+        } else {
+            // Desktop tile specifications per slider setting (6, 8, 9, 16, 30, 49)
+            // Default 8 tiles = 2 rows x 4 columns (2:4 ratio, ideal for laptop widescreen)
+            const TILE_SPECS = {
+                6: { cols: 3, rows: 2 },
+                8: { cols: 4, rows: 2 },
+                9: { cols: 3, rows: 3 },
+                16: { cols: 4, rows: 4 },
+                30: { cols: 6, rows: 5 },
+                49: { cols: 7, rows: 7 },
+            };
+
+            const spec = TILE_SPECS[maxVisibleTiles] || TILE_SPECS[8];
+
+            if (totalPages > 1) {
+                // Multi-slide view: keep slide dimensions identical across all slides so tiles remain uniform
+                targetCols = spec.cols;
+                screenRows = spec.rows;
+            } else {
+                // Single slide (all participants fit in 1 page): scale dynamically to fill screen comfortably
+                if (count <= 1) {
+                    targetCols = 1; screenRows = 1;
+                } else if (count === 2) {
+                    targetCols = 2; screenRows = 1;
+                } else if (count === 3) {
+                    targetCols = 3; screenRows = 1;
+                } else if (count === 4) {
+                    targetCols = 2; screenRows = 2;
+                } else if (count <= 6) {
+                    targetCols = 3; screenRows = 2;
+                } else if (count <= 8) {
+                    targetCols = 4; screenRows = 2;
+                } else if (count <= 9) {
+                    targetCols = 3; screenRows = 3;
+                } else if (count <= 12) {
+                    targetCols = 4; screenRows = 3;
+                } else if (count <= 16) {
+                    targetCols = 4; screenRows = 4;
+                } else if (count <= 20) {
+                    targetCols = 5; screenRows = 4;
+                } else if (count <= 25) {
+                    targetCols = 5; screenRows = 5;
+                } else if (count <= 30) {
+                    targetCols = 6; screenRows = 5;
+                } else if (count <= 35) {
+                    targetCols = 7; screenRows = 5;
+                } else if (count <= 42) {
+                    targetCols = 7; screenRows = 6;
+                } else {
+                    targetCols = 7; screenRows = 7;
+                }
+            }
         }
 
-        // Desktop
-        if (count === 1) return [1];
-        if (count === 2) return [2];
-        if (count === 3) return [3];
-        if (count === 4) return [2, 2];
-        if (count === 5) return [2, 3];
-        if (count === 6) return [3, 3];
-        if (count === 7) return [3, 4];
-        if (count === 8) return [4, 4];
-        if (count === 9) return [3, 3, 3];
-        return [4, 5];
-    };
+        const gridGap = isMobile ? 8 : (targetCols > 4 ? 8 : 12);
+        const safePadX = isMobile ? 8 : 12;
+        const safePadY = isMobile ? 8 : 12;
 
-    const getParticipantRows = (items) => {
-        const sizes = getRowSizes(items.length);
-        const rows = [];
-        let start = 0;
-        sizes.forEach((size) => {
-            rows.push(items.slice(start, start + size));
-            start += size;
-        });
-        return rows;
-    };
+        const availW = Math.max(100, stageSize.width - safePadX * 2);
+        const availH = Math.max(100, stageSize.height - safePadY * 2);
 
-    const participantRows = getParticipantRows(pagedParticipants);
-    const primaryRemoteStream = useMemo(() => {
-        return remoteStreams.length > 0 ? remoteStreams[0] : null;
-    }, [remoteStreams]);
+        // Compute max width per column to fit targetCols in availW
+        const maxColW = Math.floor((availW - (targetCols - 1) * gridGap) / targetCols);
+        // Compute max height per row to fit screenRows in availH
+        const maxRowH = Math.floor((availH - (screenRows - 1) * gridGap) / screenRows);
+
+        return {
+            cols: targetCols,
+            rows: screenRows,
+            cardWidth: maxColW,
+            cardHeight: maxRowH,
+            gap: gridGap,
+        };
+    }, [count, stageSize, isMobile, simulatedBots, totalPages, maxVisibleTiles]);
 
     return (
         <div
-            className={`relative rounded-none overflow-hidden bg-slate-50 h-auto transition-all duration-300 ${showHandRaise || showParticipants || showMenuPage
-                    ? "w-full sm:w-[80%]"
-                    : "w-full"
-                }`}
+            className={`relative rounded-none overflow-hidden bg-[#f5f5f7] h-auto transition-all duration-300 w-full flex-1 flex flex-col`}
         >
-            {/* 🔥 FIX 2: Hidden anchor keeps your local camera hardware permanently active! */}
+            {/* 🔥 HIDDEN ANCHOR: Keeps local camera stream active in memory */}
             <video
                 ref={localVideoRef}
                 autoPlay
@@ -222,176 +644,565 @@ const VideoStage = ({
                 playsInline
                 className="hidden"
             />
-            {/* ================= MAIN GRID / STAGE ================= */}
-            <div className="relative w-full h-full p-2 bg-[#f8fafc] flex flex-col">
-                <div className="relative w-full flex-1 overflow-hidden rounded-none">
-                    <div className="w-full h-full px-4 py-2 flex flex-col gap-4">
-                        {participantRows.map((row, rowIndex) => (
+
+            {/* ================= MAIN ZERO-CUT STAGE ================= */}
+            <div
+                ref={outerStageRef}
+                className="relative w-full h-full bg-[#f5f5f7] flex flex-col flex-1 min-h-0 overflow-hidden"
+            >
+                {/* FLOATING DRAGGABLE SIMULATION BOTS TOOLBAR (COMMENTED OUT)
+                {simulatedBots && simulatedBots.length > 0 && (
+                    <div
+                        style={{
+                            transform: `translate3d(${botBarPos.x}px, ${botBarPos.y}px, 0)`,
+                            touchAction: "none",
+                        }}
+                        className="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none animate-fade-in"
+                    >
+                        <div className="flex items-center gap-1.5 bg-white/95 backdrop-blur-[20px] border border-[#e0e0e0] shadow-[0_4px_24px_rgba(0,0,0,0.12)] rounded-full px-3 py-1.5 text-xs text-[#1d1d1f]">
                             <div
-                                key={rowIndex}
-                                className={`flex gap-2 sm:gap-4 flex-1 ${participantRows[0]?.length < participantRows[1]?.length && rowIndex === 0
-                                        ? "justify-center"
-                                        : ""
-                                    }`}
+                                onPointerDown={handleBotBarDragStart}
+                                onTouchStart={handleBotBarDragStart}
+                                className="flex items-center gap-1 pr-2 border-r border-[#e0e0e0] cursor-grab active:cursor-grabbing text-[#7a7a7a] hover:text-[#1d1d1f] transition-colors"
+                                title="Drag to reposition anywhere on screen"
                             >
-                                {row.map((member, index) => {
-                                    const globalIndex =
-                                        rowIndex === 0
-                                            ? index
-                                            : participantRows[0].length + index;
-                                    const hasVideo = member.isLocal
+                                <GripVertical size={14} className="text-[#86868b]" />
+                                <Bot size={13} className="text-[#0066cc]" />
+                                <span className="font-semibold text-[#1d1d1f] text-xs">{simulatedBots.length} Bots</span>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => onAddSimulatedBot?.(1)}
+                                className="px-2 py-0.5 rounded-full bg-[#f5f5f7] hover:bg-[#e0e0e0] text-[#1d1d1f] font-normal transition-all active:scale-95 cursor-pointer text-xs shrink-0"
+                                title="Add 1 more bot"
+                            >
+                                +1
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onAddSimulatedBot?.(5)}
+                                className="px-2 py-0.5 rounded-full bg-[#f5f5f7] hover:bg-[#e0e0e0] text-[#1d1d1f] font-normal transition-all active:scale-95 cursor-pointer text-xs shrink-0"
+                                title="Add 5 more bots"
+                            >
+                                +5
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onSetSimulatedBotCount?.(6)}
+                                className={`px-2 py-0.5 rounded-full transition-all active:scale-95 cursor-pointer text-xs shrink-0 ${
+                                    simulatedBots.length === 6
+                                        ? "bg-[#0066cc] text-white font-medium shadow-xs"
+                                        : "bg-[#f5f5f7] hover:bg-[#e0e0e0] text-[#1d1d1f]"
+                                }`}
+                                title="Set 6 bots (1 full 3:2 mobile page)"
+                            >
+                                6
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onSetSimulatedBotCount?.(12)}
+                                className={`px-2 py-0.5 rounded-full transition-all active:scale-95 cursor-pointer text-xs shrink-0 ${
+                                    simulatedBots.length === 12
+                                        ? "bg-[#0066cc] text-white font-medium shadow-xs"
+                                        : "bg-[#f5f5f7] hover:bg-[#e0e0e0] text-[#1d1d1f]"
+                                }`}
+                                title="Set 12 bots"
+                            >
+                                12
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onSetSimulatedBotCount?.(24)}
+                                className={`px-2 py-0.5 rounded-full transition-all active:scale-95 cursor-pointer text-xs shrink-0 ${
+                                    simulatedBots.length === 24
+                                        ? "bg-[#0066cc] text-white font-medium shadow-xs"
+                                        : "bg-[#f5f5f7] hover:bg-[#e0e0e0] text-[#1d1d1f]"
+                                }`}
+                                title="Set 24 bots"
+                            >
+                                24
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onSetSimulatedBotCount?.(49)}
+                                className={`px-2 py-0.5 rounded-full transition-all active:scale-95 cursor-pointer text-xs shrink-0 ${
+                                    simulatedBots.length === 49
+                                        ? "bg-[#0066cc] text-white font-medium shadow-xs"
+                                        : "bg-[#f5f5f7] hover:bg-[#e0e0e0] text-[#1d1d1f]"
+                                }`}
+                                title="Set 49 bots"
+                            >
+                                49
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onClearSimulatedBots?.()}
+                                className="px-2 py-0.5 rounded-full bg-[#ff3b30]/10 hover:bg-[#ff3b30]/20 text-[#ff3b30] font-medium transition-all active:scale-95 cursor-pointer text-xs ml-0.5 shrink-0"
+                                title="Remove all simulated bots"
+                            >
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                )} */}
+
+                {/* THE UNIFIED STAGE CONTAINER */}
+                <div
+                    onTouchStart={handleTouchStart}
+                    onTouchEnd={handleTouchEnd}
+                    onWheel={handleWheel}
+                    className="relative w-full flex-1 min-h-0 flex flex-col items-center justify-center overflow-hidden p-2 sm:p-3 select-none"
+                >
+                    {/* MOBILE VERTICAL PAGINATION DOTS (ON RIGHT EDGE) */}
+                    {isMobile && totalPages > 1 && !pinnedParticipant && (
+                        <div className="absolute right-2 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-1.5 bg-black/60 backdrop-blur-md px-1.5 py-2.5 rounded-full shadow-lg pointer-events-auto">
+                            {Array.from({ length: totalPages }).map((_, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => setCurrentPage(idx)}
+                                    className={`transition-all duration-300 rounded-full cursor-pointer ${
+                                        currentPage === idx
+                                            ? "w-2 h-4 bg-[#0066cc]"
+                                            : "w-2 h-2 bg-white/40 hover:bg-white/80"
+                                    }`}
+                                    title={`Page ${idx + 1}`}
+                                />
+                            ))}
+                        </div>
+                    )}
+
+                    {pinnedParticipant ? (
+                        /* ================= PINNED SPOTLIGHT STAGE (RIGHT SIDEBAR) ================= */
+                        <div className="relative w-full h-full flex flex-col md:flex-row items-center justify-between overflow-hidden gap-3 animate-fade-in">
+                            {/* Dominant Pinned Participant Tile (Left / Center) */}
+                            <div className="relative flex-1 w-full h-full min-w-0 min-h-0 flex items-center justify-center">
+                                <div
+                                    className={`relative w-full h-full rounded-[20px] overflow-hidden bg-white shadow-[0_4px_24px_rgba(0,0,0,0.08)] flex items-center justify-center group transition-all duration-300 ${
+                                        activeSpeakers.includes(pinnedParticipant.realUserId) ||
+                                        activeSpeakers.includes(pinnedParticipant.id) ||
+                                        activeSpeakers.some(
+                                            (s) =>
+                                                String(pinnedParticipant.realUserId) === String(s) ||
+                                                String(pinnedParticipant.id) === String(s),
+                                        )
+                                            ? "ring-4 ring-[#0066cc] border-transparent"
+                                            : "border border-[#e0e0e0]"
+                                    }`}
+                                >
+                                    {/* Video Stream or Avatar */}
+                                    {pinnedParticipant.isLocal
                                         ? isVideoOn
-                                        : !!member.stream &&
-                                        member.videoOn !== false;
-
-                                    return (
-                                        <div
-                                            key={`${member.id}-${index}`}
-                                            className={`relative rounded-[24px] overflow-hidden bg-slate-50 shadow-sm transition-all duration-300 flex-1 ${activeSpeakers.includes(member.realUserId)
-                                                    ? 'ring-2 ring-blue-500 border-none scale-[1.02] z-10'
-                                                    : 'border border-slate-200'
-                                                }`}
-                                        >
-                                            {/* INJECT LIVE VIDEO OR GRADIENT INITIALS */}
-                                            {hasVideo ? (
-                                                <video
-                                                    autoPlay
-                                                    muted={member.isLocal}
-                                                    playsInline
-                                                    ref={(el) => {
-                                                        const srcObj =
-                                                            member.isLocal
-                                                                ? localVideoRef
-                                                                    ?.current
-                                                                    ?.srcObject
-                                                                : member.stream;
-                                                        if (
-                                                            el &&
-                                                            srcObj &&
-                                                            el.srcObject !==
-                                                            srcObj
-                                                        ) {
-                                                            el.srcObject =
-                                                                srcObj;
-                                                            // ✅ Explicit play() — autoPlay attribute alone can be
-                                                            // silently blocked by the browser, which is the most
-                                                            // common reason remote audio never starts.
-                                                            el.play().catch(
-                                                                () => { },
-                                                            );
-                                                        }
-                                                    }}
-                                                    className="absolute inset-0 w-full h-full object-cover z-0"
+                                            ? (
+                                                <ParticipantVideo
+                                                    isLocal={true}
+                                                    localVideoRef={localVideoRef}
+                                                    stream={null}
+                                                    isVideoOn={isVideoOn}
                                                 />
-                                            ) : (
-                                                <>
-                                                    <div className="absolute inset-0 bg-slate-100 z-0" />
-                                                    <div className="absolute inset-0 flex items-center justify-center z-10">
-                                                        <div
-                                                            className={`w-20 h-20 rounded-full flex items-center justify-center font-bold text-3xl shadow-sm border ${getParticipantTheme(globalIndex)}`}
-                                                        >
-                                                            <span>
-                                                                {getParticipantInitials(
-                                                                    member.name,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                </>
-                                            )}
+                                            )
+                                            : null
+                                        : pinnedParticipant.stream && pinnedParticipant.videoOn !== false
+                                            ? (
+                                                <ParticipantVideo
+                                                    isLocal={false}
+                                                    localVideoRef={localVideoRef}
+                                                    stream={pinnedParticipant.stream}
+                                                    isVideoOn={true}
+                                                />
+                                            )
+                                            : null}
 
-                                            {!member.micOn && (
-                                                <div className="absolute top-3 right-3 bg-red-500/90 text-white rounded-full p-2 z-20 shadow-sm">
-                                                    <MicOff size={14} />
+                                    {/* Avatar fallback if video is off */}
+                                    {((pinnedParticipant.isLocal && !isVideoOn) ||
+                                        (!pinnedParticipant.isLocal &&
+                                            (!pinnedParticipant.stream || pinnedParticipant.videoOn === false))) && (
+                                        <>
+                                            <div className="absolute inset-0 bg-[#fafafc] z-0" />
+                                            <div className="w-24 h-24 rounded-full flex items-center justify-center font-semibold text-3xl shadow-sm border bg-blue-50 text-blue-700 border-blue-100 z-10">
+                                                <span className="tracking-[-0.28px]">
+                                                    {getParticipantInitials(pinnedParticipant.name)}
+                                                </span>
+                                            </div>
+                                        </>
+                                    )}
+
+                                    {/* Floating Apple Top Pill: Status & Actions */}
+                                    <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
+                                        {pinnedId ? (
+                                            <>
+                                                <div className="bg-[#1d1d1f]/80 backdrop-blur-[16px] text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 shadow-xs border border-white/10">
+                                                    <Pin size={12} className="rotate-45 text-[#0066cc]" />
+                                                    <span>Pinned {pinnedScope === "everyone" ? "for everyone" : "for you"}</span>
                                                 </div>
-                                            )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onUnpin?.()}
+                                                    className="bg-white/95 hover:bg-white text-[#1d1d1f] hover:text-[#ff3b30] px-3 py-1 rounded-full text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1 border border-[#e0e0e0]"
+                                                    title="Unpin participant"
+                                                >
+                                                    <span>Unpin</span>
+                                                </button>
+                                            </>
+                                        ) : layoutMode === "spotlight" ? (
+                                            <div className="bg-[#1d1d1f]/85 backdrop-blur-[16px] text-white px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-2 shadow-xs border border-white/10 ring-2 ring-[#0066cc]">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-[#0066cc] animate-ping" />
+                                                <span>
+                                                    {activeSpeakers.includes(pinnedParticipant.realUserId) ||
+                                                    activeSpeakers.includes(pinnedParticipant.id) ||
+                                                    activeSpeakers.some(
+                                                        (s) =>
+                                                            String(pinnedParticipant.realUserId) === String(s) ||
+                                                            String(pinnedParticipant.id) === String(s),
+                                                    )
+                                                        ? `🎙️ ${pinnedParticipant.name} is speaking`
+                                                        : `Spotlight • ${pinnedParticipant.name}`}
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <div className="bg-[#1d1d1f]/80 backdrop-blur-[16px] text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 shadow-xs border border-white/10">
+                                                <span>Speaker View</span>
+                                            </div>
+                                        )}
+                                    </div>
 
-                                            {handRaisedUsers[member.realUserId] && (
-                                                <div className="absolute top-3 left-3 bg-gray-100 text-white rounded-full p-2 z-20 shadow-sm border border-amber-400">
-                                                    <span className="text-md">✋</span>
+                                    {/* Mic Off Badge */}
+                                    {!pinnedParticipant.micOn && (
+                                        <div className="absolute top-3 right-3 bg-[#ff3b30] text-white rounded-full p-1.5 z-20 shadow-xs">
+                                            <MicOff size={14} />
+                                        </div>
+                                    )}
+
+                                    {/* Active Reaction */}
+                                    {activeReactions[pinnedParticipant.realUserId] && (
+                                        <div className="absolute inset-0 z-[100] pointer-events-none flex justify-center w-full h-full items-center">
+                                            <span className="text-6xl drop-shadow-xl animate-emoji-float">
+                                                {activeReactions[pinnedParticipant.realUserId]}
+                                            </span>
+                                        </div>
+                                    )}
+
+                                    {/* Apple Frosted Name Pill */}
+                                    <div className="absolute bottom-3 left-3 z-20 pointer-events-none">
+                                        <div className="bg-[#1d1d1f]/75 backdrop-blur-[16px] px-3 py-1.5 rounded-full border border-white/10 shadow-xs flex items-center gap-1.5">
+                                            <p className="text-white text-[13px] font-medium tracking-[-0.12px]">
+                                                {pinnedParticipant.name}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Right Sidebar of remaining participants */}
+                            {otherParticipants.length > 0 && layoutMode !== "spotlight" && (
+                                <div className="w-full md:w-56 lg:w-64 shrink-0 h-28 md:h-full flex flex-row md:flex-col gap-2.5 overflow-x-auto md:overflow-y-auto no-scrollbar py-1 pr-1 pl-1">
+                                    {otherParticipants.map((member, index) => {
+                                        const hasVideo = member.isLocal
+                                            ? isVideoOn
+                                            : !!member.stream && member.videoOn !== false;
+                                        const isSpeaking = activeSpeakers.includes(member.realUserId);
+
+                                        return (
+                                            <div
+                                                key={`strip-${member.id}-${index}`}
+                                                onClick={() => onPinParticipant?.(member.realUserId, "self")}
+                                                className={`relative w-40 md:w-full h-full md:h-auto md:aspect-video shrink-0 rounded-[14px] overflow-hidden bg-white shadow-xs transition-all duration-200 flex items-center justify-center cursor-pointer group hover:scale-[1.02] ${
+                                                    isSpeaking
+                                                        ? "ring-2 ring-[#0066cc] border-transparent"
+                                                        : "border border-[#e0e0e0] hover:border-[#0066cc]"
+                                                }`}
+                                                title={`Click to pin ${member.name}`}
+                                            >
+                                                {hasVideo ? (
+                                                    <ParticipantVideo
+                                                        isLocal={member.isLocal}
+                                                        localVideoRef={localVideoRef}
+                                                        stream={member.stream}
+                                                        isVideoOn={hasVideo}
+                                                    />
+                                                ) : (
+                                                    <div className="w-10 h-10 rounded-full flex items-center justify-center font-medium text-xs border bg-slate-50 text-slate-700 border-slate-200">
+                                                        {getParticipantInitials(member.name)}
+                                                    </div>
+                                                )}
+
+                                                {!member.micOn && (
+                                                    <div className="absolute top-1.5 right-1.5 bg-[#ff3b30] text-white rounded-full p-1 z-20 shadow-xs">
+                                                        <MicOff size={9} />
+                                                    </div>
+                                                )}
+
+                                                <div className="absolute bottom-1.5 left-1.5 z-20 pointer-events-none">
+                                                    <div className="bg-[#1d1d1f]/75 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/10 flex items-center">
+                                                        <p className="text-white text-[10px] font-medium truncate max-w-[90px]">
+                                                            {member.name}
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                            )}
 
-                                            {activeReactions[member.realUserId] && (
-                                                <>
-                                                    <div className="absolute inset-0 z-[100] pointer-events-none flex justify-center w-full h-full">
-                                                        <span className="text-6xl drop-shadow-2xl animate-emoji-float absolute top-[-10vh]">{activeReactions[member.realUserId]}</span>
-                                                    </div>
-                                                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-                                                        <div className="bg-slate-900/70 backdrop-blur-sm px-3 py-1 rounded-full flex items-center gap-1.5 shadow-lg animate-fade-in-up">
-                                                            <span className="text-md">{activeReactions[member.realUserId]}</span>
-                                                            {/* <span className="text-white text-xs font-medium whitespace-nowrap">{member.name}</span> */}
-                                                        </div>
-                                                    </div>
-                                                </>
-                                            )}
-
-                                            <div className="absolute bottom-3 left-3 z-20">
-                                                <div className="bg-slate-900/60 backdrop-blur-sm px-3 py-1 rounded-lg">
-                                                    <p className="text-white text-xs font-semibold">
-                                                        {member.name}
-                                                    </p>
+                                                {/* Hover Pin Action */}
+                                                <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-30">
+                                                    <span className="bg-white/95 text-[#0066cc] p-1.5 rounded-full shadow-xs">
+                                                        <Pin size={12} />
+                                                    </span>
                                                 </div>
                                             </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        ))}
-                    </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        /* ================= BALANCED SCALABLE GRID (FILLS ENTIRE STAGE) ================= */
+                        <div
+                            key={currentPage}
+                            style={{
+                                display: "grid",
+                                gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+                                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+                                gap: `${gap}px`,
+                            }}
+                            className="w-full h-full min-h-0 min-w-0 animate-fade-in"
+                        >
+                            {pagedParticipants.map((member, index) => {
+                                const hasVideo = member.isLocal
+                                    ? isVideoOn
+                                    : !!member.stream && member.videoOn !== false;
+                                const isSpeaking = activeSpeakers.includes(member.realUserId);
+                                const isPinned = pinnedId === member.realUserId || pinnedId === member.id;
 
+                                return (
+                                    <div
+                                        key={`${member.id}-${index}`}
+                                        className={`relative w-full h-full min-w-0 min-h-0 rounded-[16px] sm:rounded-[20px] overflow-hidden bg-white shadow-[0_1px_4px_rgba(0,0,0,0.06)] transition-all duration-200 flex items-center justify-center group ${
+                                            isSpeaking
+                                                ? "ring-2 ring-[#0066cc] border-transparent scale-[1.005] z-10"
+                                                : "border border-[#e0e0e0] hover:border-[#cccccc]"
+                                        }`}
+                                    >
+                                        {/* INJECT LIVE VIDEO OR ORIGINAL INITIALS */}
+                                        {hasVideo ? (
+                                            <ParticipantVideo
+                                                isLocal={member.isLocal}
+                                                localVideoRef={localVideoRef}
+                                                stream={member.stream}
+                                                isVideoOn={hasVideo}
+                                            />
+                                        ) : (
+                                            <>
+                                                <div className="absolute inset-0 bg-[#fafafc] z-0" />
+                                                <div className="absolute inset-0 flex items-center justify-center z-10">
+                                                    <div
+                                                        className={`w-16 h-16 rounded-full flex items-center justify-center font-semibold text-2xl shadow-xs border ${getParticipantTheme(
+                                                            index
+                                                        )}`}
+                                                    >
+                                                        <span className="tracking-[-0.28px]">
+                                                            {getParticipantInitials(member.name)}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {/* MIC OFF BADGE */}
+                                        {!member.micOn && (
+                                            <div className="absolute top-2.5 right-2.5 bg-[#ff3b30] text-white rounded-full p-1.5 z-20 shadow-xs">
+                                                <MicOff size={12} />
+                                            </div>
+                                        )}
+
+                                        {/* HAND RAISED BADGE */}
+                                        {handRaisedUsers[member.realUserId] && (
+                                            <div className="absolute top-2.5 left-2.5 bg-white text-[#1d1d1f] rounded-full p-1.5 z-20 shadow-xs border border-[#ff9500]">
+                                                <span className="text-xs">✋</span>
+                                            </div>
+                                        )}
+
+                                        {/* EMOJI REACTION POPUP */}
+                                        {activeReactions[member.realUserId] && (
+                                            <>
+                                                <div className="absolute inset-0 z-[100] pointer-events-none flex justify-center w-full h-full items-center">
+                                                    <span className="text-5xl drop-shadow-xl animate-emoji-float">
+                                                        {activeReactions[member.realUserId]}
+                                                    </span>
+                                                </div>
+                                                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+                                                    <div className="bg-[#1d1d1f]/75 backdrop-blur-md px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-md">
+                                                        <span className="text-sm">
+                                                            {activeReactions[member.realUserId]}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {/* APPLE FROSTED NAME PILL */}
+                                        <div className="absolute bottom-2.5 left-2.5 z-20 pointer-events-none">
+                                            <div className="bg-[#1d1d1f]/75 backdrop-blur-[16px] px-2.5 py-1 rounded-full border border-white/10 shadow-xs flex items-center gap-1.5">
+                                                <p className="text-white text-[12px] font-medium tracking-[-0.12px] truncate max-w-[120px] sm:max-w-[160px]">
+                                                    {member.name}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {/* HOVER ACTIONS: PIN & ADMIN MUTE */}
+                                        <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            {/* Pin Button */}
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    if (isPinned) {
+                                                        onUnpin?.();
+                                                    } else {
+                                                        onPinParticipant?.(member.realUserId, "self");
+                                                    }
+                                                }}
+                                                className={`w-7 h-7 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-xs ${
+                                                    isPinned
+                                                        ? "bg-[#0066cc] text-white"
+                                                        : "bg-white/90 hover:bg-white text-[#1d1d1f] border border-[#e0e0e0]"
+                                                }`}
+                                                title={isPinned ? "Unpin participant" : "Pin to desk"}
+                                            >
+                                                <Pin size={12} className={isPinned ? "rotate-45" : ""} />
+                                            </button>
+
+                                            {/* Admin Mute Button */}
+                                            {isAdmin && !member.isLocal && member.micOn && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onMuteParticipant?.(member.realUserId, member.name);
+                                                    }}
+                                                    className="w-7 h-7 rounded-full bg-[#ff3b30] hover:bg-[#ff453a] text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-xs"
+                                                    title={`Mute ${member.name}`}
+                                                >
+                                                    <MicOff size={12} />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {/* FLOATING OVERLAP SLIDE PAGINATION BAR (DESKTOP ONLY - OVERLAPS ON THE GRID) */}
+                    {!isMobile && totalPages > 1 && !pinnedParticipant && (
+                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 pointer-events-auto select-none animate-fade-in">
+                            <div className="bg-white/90 hover:bg-white/98 backdrop-blur-[20px] border border-[#e0e0e0]/80 shadow-[0_4px_24px_rgba(0,0,0,0.12)] px-3.5 py-1.5 rounded-full flex items-center gap-2 transition-all">
+                                <button
+                                    type="button"
+                                    disabled={currentPage === 0}
+                                    onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+                                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer ${
+                                        currentPage === 0
+                                            ? "opacity-30 cursor-not-allowed text-[#7a7a7a]"
+                                            : "hover:bg-[#f5f5f7] text-[#1d1d1f]"
+                                    }`}
+                                    title="Previous slide"
+                                >
+                                    <ChevronLeft size={15} />
+                                </button>
+
+                                {/* Slide Dots */}
+                                <div className="flex items-center gap-1.5 px-1">
+                                    {Array.from({ length: totalPages }).map((_, idx) => (
+                                        <button
+                                            key={idx}
+                                            type="button"
+                                            onClick={() => setCurrentPage(idx)}
+                                            className={`transition-all duration-300 rounded-full cursor-pointer ${
+                                                currentPage === idx
+                                                    ? "w-4 h-2 bg-[#0066cc]"
+                                                    : "w-2 h-2 bg-[#d2d2d7] hover:bg-[#86868b]"
+                                            }`}
+                                            title={`Slide ${idx + 1}`}
+                                        />
+                                    ))}
+                                </div>
+
+                                <span className="text-[12px] font-semibold text-[#1d1d1f] tracking-[-0.22px] min-w-[38px] text-center">
+                                    {currentPage + 1} / {totalPages}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    disabled={currentPage === totalPages - 1}
+                                    onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+                                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer ${
+                                        currentPage === totalPages - 1
+                                            ? "opacity-30 cursor-not-allowed text-[#7a7a7a]"
+                                            : "hover:bg-[#f5f5f7] text-[#1d1d1f]"
+                                    }`}
+                                    title="Next slide"
+                                >
+                                    <ChevronRight size={15} />
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
-                {/* ================= PAGINATION CONTROLS ================= */}
-                {activeParticipants.length > PAGE_SIZE && (
-                    <div className="flex items-center justify-center gap-6 py-2 shrink-0">
-                        <button
-                            onClick={() =>
-                                canGoLeft &&
-                                setCurrentPage((p) => Math.max(0, p - 1))
-                            }
-                            className={`w-6 h-6 rounded-full flex items-center justify-center shadow-md border transition-all duration-200 ${canGoLeft ? "bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:scale-105" : "bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed"}`}
-                            disabled={!canGoLeft}
-                        >
-                            <ChevronLeft size={16} />
-                        </button>
-
-                        <span className="text-sm font-medium text-slate-500">
-                            Page {currentPage + 1} of {totalPages}
-                        </span>
-
-                        <button
-                            onClick={() =>
-                                canGoRight &&
-                                setCurrentPage((p) =>
-                                    Math.min(totalPages - 1, p + 1),
-                                )
-                            }
-                            className={`w-6 h-6 rounded-full flex items-center justify-center shadow-md border transition-all duration-200 ${canGoRight ? "bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:scale-105" : "bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed"}`}
-                            disabled={!canGoRight}
-                        >
-                            <ChevronRight size={16} />
-                        </button>
-                    </div>
-                )}
-
+                {/* ================= SOLO WAITING CARD ================= */}
                 {activeParticipants.length <= 1 &&
-                        liveParticipants.length <= 1 &&
-                        remoteStreams.length === 0 && (
-                            <div className="absolute top-6 left-1/2 text-black -translate-x-1/2 z-30 bg-white backdrop-blur-md border  shadow-[0_8px_32px_rgba(0,0,0,0.4)] rounded-2xl px-6 py-3 flex items-center gap-3 animate-fade-in">
-                                <span className="text-xl animate-bounce-subtle">
-                                    👤
-                                </span>
-                                <div className="flex flex-col">
-                                    <p className="text-sm font-bold leading-tight">
+                    (liveParticipants || []).length <= 1 &&
+                    remoteStreams.length === 0 && (
+                        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-[0_8px_32px_rgba(0,0,0,0.12)] rounded-3xl p-4 sm:px-6 sm:py-4 flex flex-col items-center gap-3 animate-fade-in pointer-events-auto max-w-sm sm:max-w-md w-[92vw]">
+                            <div className="flex items-center gap-3 w-full">
+                                <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                                    <Users size={18} />
+                                </div>
+                                <div className="flex flex-col min-w-0">
+                                    <p className="text-sm font-bold leading-tight text-slate-800">
                                         You are the only one here
                                     </p>
-                                    <p className="text-[11px] text-slate-400">
-                                        Waiting for others to join...
+                                    <p className="text-[11px] text-slate-400 mt-0.5">
+                                        Waiting for others, or test scaling with simulated bots:
                                     </p>
                                 </div>
                             </div>
-                        )}
+
+                            <div className="flex items-center gap-2 w-full pt-2 border-t border-slate-100 justify-center flex-wrap">
+                                <button
+                                    type="button"
+                                    onClick={() => onAddSimulatedBot?.(1)}
+                                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-slate-200"
+                                >
+                                    <Bot size={13} className="text-indigo-600" />
+                                    <span>+ 1 Bot</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onSetSimulatedBotCount?.(6)}
+                                    className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-indigo-200/60"
+                                >
+                                    <Users size={13} className="text-indigo-600" />
+                                    <span>6 Bots</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onSetSimulatedBotCount?.(12)}
+                                    className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-indigo-200/60"
+                                >
+                                    <Users size={13} className="text-indigo-600" />
+                                    <span>12 Bots</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onSetSimulatedBotCount?.(49)}
+                                    className="px-3 py-1.5 rounded-xl bg-[#0066cc] hover:bg-[#0055b3] text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shadow-[#0066cc]/20"
+                                >
+                                    <Sparkles size={13} />
+                                    <span>49 Bots (Max Hall)</span>
+                                </button>
+                            </div>
+                        </div>
+                    )}
             </div>
         </div>
     );

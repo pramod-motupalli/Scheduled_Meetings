@@ -77,19 +77,7 @@ ASGI_APPLICATION = 'backend.asgi.application'
 import urllib.parse as urlparse
 
 # Database configuration
-if os.getenv("DOCKER_ENV"):
-    # Running inside Docker — use postgres-db container via POSTGRES_* vars
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.getenv('POSTGRES_DB', 'backend'),
-            'USER': os.getenv('POSTGRES_USER', 'postgres'),
-            'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'postgres'),
-            'HOST': os.getenv('POSTGRES_HOST', 'postgres-db'),
-            'PORT': int(os.getenv('POSTGRES_PORT', 5432)),
-        }
-    }
-elif env == 'production':
+if env == 'production':
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise ValueError("DATABASE_URL environment variable is required for production.")
@@ -193,39 +181,68 @@ REST_FRAMEWORK = {
 }
 
 
-# Realtime Channels & Cache (Strictly Redis / Memurai)
+# Realtime Channels & Cache (Strictly Redis / Memurai, with In-Memory fallback for local dev)
+import socket
 if os.getenv("DOCKER_ENV"):
     redis_url = "redis://redis-cache:6379/0"
 else:
     redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/1")
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": redis_url,
-        "OPTIONS": {
-            "socket_timeout": 30,
-            "socket_connect_timeout": 30,
-            "retry_on_timeout": True,
-            "protocol": 2,
-        }
-    }
-}
-X_API_KEY = os.getenv("X_API_KEY", "k3WtolMPsxwv7hhB6H8P-p86vQXc7UK2sKWoa2OzaDg")
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [{
-                "address": redis_url,
+def _check_redis_connection(url):
+    try:
+        import urllib.parse
+        parsed = urllib.parse.urlparse(url)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or 6379
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.3)
+        s.connect((host, port))
+        s.close()
+        return True
+    except Exception:
+        return False
+
+if _check_redis_connection(redis_url):
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": redis_url,
+            "OPTIONS": {
                 "socket_timeout": 30,
                 "socket_connect_timeout": 30,
                 "retry_on_timeout": True,
                 "protocol": 2,
-            }],
+            }
+        }
+    }
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {
+                "hosts": [{
+                    "address": redis_url,
+                    "socket_timeout": 30,
+                    "socket_connect_timeout": 30,
+                    "retry_on_timeout": True,
+                    "protocol": 2,
+                }],
+            },
         },
-    },
-}
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "unique-huddle-local",
+        }
+    }
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        },
+    }
+
+X_API_KEY = os.getenv("X_API_KEY", "k3WtolMPsxwv7hhB6H8P-p86vQXc7UK2sKWoa2OzaDg")
 
 # Email Backend Settings (reloaded)
 # Email configuration: use console backend in DEBUG for local development

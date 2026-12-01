@@ -1,21 +1,24 @@
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
     Mic,
     MicOff,
     Video,
     VideoOff,
-    Share,
+    Presentation,
     UserPlus,
     MoreVertical,
-    Copy,
+    MoreHorizontal,
     LayoutGrid,
     MessageSquare,
     FilePenLine,
     ChevronDown,
     PhoneOff,
     UserMinus,
+    Users,
     Check,
     Smile,
+    Sparkles,
+    X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { toast } from "react-hot-toast";
@@ -31,6 +34,7 @@ const Footer = ({
     toggleHandRaise,
     showMenuPage,
     setShowMenuPage,
+    showParticipants = false,
     setShowParticipants,
     setShowHandRaise,
     isLocalScreenSharing = false,
@@ -40,6 +44,7 @@ const Footer = ({
     onAddParticipantsClick,
     userRole = "participant",
     handleKickParticipant,
+    onMuteParticipant,
     handleEndMeeting,
     handleLeave,
     liveParticipants = [],
@@ -51,34 +56,34 @@ const Footer = ({
     unreadChatCount = 0,
     onReaction,
 }) => {
-    const [isKickDialogOpen, setIsKickDialogOpen] = React.useState(false);
-    const [isHostControlsOpen, setIsHostControlsOpen] = React.useState(false);
-    const [showReactionMenu, setShowReactionMenu] = React.useState(false);
+    const [isKickDialogOpen, setIsKickDialogOpen] = useState(false);
+    const [isHostControlsOpen, setIsHostControlsOpen] = useState(false);
+    const [showReactionMenu, setShowReactionMenu] = useState(false);
 
-    const [audioDevices, setAudioDevices] = React.useState([]);
-    const [videoDevices, setVideoDevices] = React.useState([]);
-    const [activeAudioId, setActiveAudioId] = React.useState("");
-    const [activeVideoId, setActiveVideoId] = React.useState("");
-    const [showAudioMenu, setShowAudioMenu] = React.useState(false);
-    const [showVideoMenu, setShowVideoMenu] = React.useState(false);
-    const [showMobileMenu, setShowMobileMenu] = React.useState(false);
+    const [audioDevices, setAudioDevices] = useState([]);
+    const [videoDevices, setVideoDevices] = useState([]);
+    const [activeAudioId, setActiveAudioId] = useState("");
+    const [activeVideoId, setActiveVideoId] = useState("");
+    const [showAudioMenu, setShowAudioMenu] = useState(false);
+    const [showVideoMenu, setShowVideoMenu] = useState(false);
+    const [showMobileMenu, setShowMobileMenu] = useState(false);
 
-    const hasAutoSelected = React.useRef(false);
+    const hasAutoSelected = useRef(false);
 
-    React.useEffect(() => {
+    useEffect(() => {
         const getDevices = async () => {
             try {
                 const devices = await navigator.mediaDevices.enumerateDevices();
-                const audios = devices.filter(d => d.kind === 'audioinput');
-                const videos = devices.filter(d => d.kind === 'videoinput');
+                const audios = devices.filter((d) => d.kind === "audioinput");
+                const videos = devices.filter((d) => d.kind === "videoinput");
                 setAudioDevices(audios);
                 setVideoDevices(videos);
 
                 if (!hasAutoSelected.current) {
                     if (audios.length > 0) {
                         const keywords = ["bluetooth", "headset", "airpods", "earbuds", "headphones", "hands-free"];
-                        const preferred = audios.find(d => 
-                            keywords.some(kw => d.label.toLowerCase().includes(kw))
+                        const preferred = audios.find((d) =>
+                            keywords.some((kw) => d.label.toLowerCase().includes(kw))
                         );
                         if (preferred) {
                             setActiveAudioId(preferred.deviceId);
@@ -97,177 +102,221 @@ const Footer = ({
             }
         };
         getDevices();
-        navigator.mediaDevices.addEventListener('devicechange', getDevices);
+        navigator.mediaDevices.addEventListener("devicechange", getDevices);
         return () => {
-            navigator.mediaDevices.removeEventListener('devicechange', getDevices);
+            navigator.mediaDevices.removeEventListener("devicechange", getDevices);
         };
-    }, []);
+    }, [switchAudioDevice]);
+
     return (
         <footer
-            className={`h-[80px] bg-white border-t border-slate-200 flex items-center justify-center px-2 sm:px-6 shrink-0 z-50 transition-all duration-300 space-x-2 sm:space-x-0 w-full relative ${
-                isSidebarOpen ? "sm:pr-4" : ""
-            }`}
+            aria-label="Meeting Controls Dock"
+            className="h-16 bg-[#f5f5f7]/85 backdrop-blur-[20px] backdrop-saturate-[180%] border-t border-[#e0e0e0] flex items-center justify-between px-3 sm:px-6 shrink-0 z-40 select-none w-full relative"
         >
-            {/* CENTER */}
-            <div className="pointer-events-auto flex items-center gap-2 sm:gap-3 animate-slide-up shrink-0">
-                {/* MIC */}
-                <div className="relative flex items-center bg-slate-100 hover:bg-slate-200 rounded-full px-1.5 transition-all duration-200 border border-slate-200">
+            {/* LEFT SECTION (DESKTOP): BALANCED SPACER */}
+            <div className="hidden sm:flex items-center w-28 lg:w-36 shrink-0" />
+
+            {/* CENTER SECTION: PRIMARY FLOATING ISLAND CONTROLS */}
+            <div className="flex-1 lg:flex-none flex items-center justify-center gap-2 sm:gap-3">
+                {/* 1. MICROPHONE CONTROL (SPLIT BUTTON ON DESKTOP) */}
+                <div className={`relative flex items-center rounded-full border transition-all active:scale-95 ${
+                    isMicOn
+                        ? "bg-white border-[#e0e0e0] shadow-xs"
+                        : "bg-[#ff3b30] border-transparent shadow-xs text-white"
+                }`}>
                     <button
                         onClick={toggleMic}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
+                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                             isMicOn
-                                ? "text-slate-700"
-                                : "bg-[#ea4335] text-white hover:bg-[#d93025]"
+                                ? "text-[#1d1d1f] hover:bg-slate-50"
+                                : "text-white"
                         }`}
+                        title={isMicOn ? "Turn microphone off" : "Turn microphone on"}
                     >
-                        {isMicOn ? <Mic size={16} /> : <MicOff size={16} />}
+                        {isMicOn ? <Mic size={18} /> : <MicOff size={18} />}
                     </button>
 
-                    <ChevronDown
-                        size={13}
+                    <button
                         onClick={() => {
                             setShowAudioMenu(!showAudioMenu);
                             setShowVideoMenu(false);
                         }}
-                        className="text-slate-400 hover:text-slate-750 cursor-pointer transition-all duration-200 mr-1 hover:scale-110"
-                    />
+                        className={`hidden sm:flex items-center justify-center pr-2.5 pl-0.5 cursor-pointer transition-colors ${
+                            isMicOn ? "text-[#7a7a7a] hover:text-[#1d1d1f]" : "text-white/80 hover:text-white"
+                        }`}
+                        title="Microphone options"
+                    >
+                        <ChevronDown size={13} />
+                    </button>
 
-                    {/* AUDIO DEVICE MENU */}
+                    {/* AUDIO DROPDOWN MENU */}
                     {showAudioMenu && (
-                        <div className="absolute bottom-14 left-0 w-56 bg-white border border-slate-200 shadow-xl rounded-xl py-2 z-50">
-                            <div className="px-3 pb-2 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 mb-1">Select Microphone</div>
-                            {audioDevices.length === 0 ? (
-                                <div className="px-3 py-2 text-sm text-slate-400">No microphones found</div>
-                            ) : (
-                                audioDevices.map(device => (
-                                    <button
-                                        key={device.deviceId}
-                                        onClick={() => {
-                                            setActiveAudioId(device.deviceId);
-                                            switchAudioDevice?.(device.deviceId);
-                                            setShowAudioMenu(false);
-                                        }}
-                                        className={`w-full text-left px-3 py-2.5 text-sm flex items-center justify-between transition-colors ${activeAudioId === device.deviceId ? "bg-blue-50 text-blue-700 font-semibold" : "hover:bg-slate-50 text-slate-700"}`}
-                                        title={device.label || `Microphone ${device.deviceId.slice(0, 5)}`}
-                                    >
-                                        <span className="truncate pr-2">{device.label || `Microphone ${device.deviceId.slice(0, 5)}`}</span>
-                                        {activeAudioId === device.deviceId && <Check size={15} className="shrink-0 text-blue-600" />}
-                                    </button>
-                                ))
-                            )}
+                        <div className="absolute bottom-14 left-0 w-64 bg-white border border-slate-200 shadow-2xl rounded-2xl py-2 z-50 animate-scale-in">
+                            <div className="px-3.5 pb-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                Select Microphone
+                            </div>
+                            <div className="max-h-60 overflow-y-auto py-1">
+                                {audioDevices.length === 0 ? (
+                                    <div className="px-3.5 py-2 text-xs text-slate-400">No microphones found</div>
+                                ) : (
+                                    audioDevices.map((device) => (
+                                        <button
+                                            key={device.deviceId}
+                                            onClick={() => {
+                                                setActiveAudioId(device.deviceId);
+                                                switchAudioDevice?.(device.deviceId);
+                                                setShowAudioMenu(false);
+                                            }}
+                                            className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between transition-colors ${
+                                                activeAudioId === device.deviceId
+                                                    ? "bg-indigo-50 text-indigo-700 font-semibold"
+                                                    : "hover:bg-slate-50 text-slate-700"
+                                            }`}
+                                        >
+                                            <span className="truncate pr-2">
+                                                {device.label || `Microphone ${device.deviceId.slice(0, 5)}`}
+                                            </span>
+                                            {activeAudioId === device.deviceId && (
+                                                <Check size={14} className="shrink-0 text-indigo-600" />
+                                            )}
+                                        </button>
+                                    ))
+                                )}
+                            </div>
                         </div>
                     )}
                 </div>
 
-                {/* VIDEO */}
-                <div className="relative flex items-center bg-slate-100 hover:bg-slate-200 rounded-full px-1.5 transition-all duration-200 border border-slate-200">
+                {/* 2. CAMERA CONTROL (SPLIT BUTTON ON DESKTOP) */}
+                {/* 2. CAMERA CONTROL (SPLIT BUTTON ON DESKTOP) */}
+                <div className={`relative flex items-center rounded-full border transition-all active:scale-95 ${
+                    isVideoOn
+                        ? "bg-white border-[#e0e0e0] shadow-xs"
+                        : "bg-[#ff3b30] border-transparent shadow-xs text-white"
+                }`}>
                     <button
                         onClick={toggleVideo}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
+                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                             isVideoOn
-                                ? "text-slate-700"
-                                : "bg-[#ea4335] text-white hover:bg-[#d93025]"
+                                ? "text-[#1d1d1f] hover:bg-slate-50"
+                                : "text-white"
                         }`}
+                        title={isVideoOn ? "Turn camera off" : "Turn camera on"}
                     >
-                        {isVideoOn ? (
-                            <Video size={16} />
-                        ) : (
-                            <VideoOff size={16} />
-                        )}
+                        {isVideoOn ? <Video size={18} /> : <VideoOff size={18} />}
                     </button>
 
-                    <ChevronDown
-                        size={13}
+                    <button
                         onClick={() => {
                             setShowVideoMenu(!showVideoMenu);
                             setShowAudioMenu(false);
                         }}
-                        className="text-slate-400 hover:text-slate-750 cursor-pointer transition-all duration-200 mr-1 hover:scale-110"
-                    />
+                        className={`hidden sm:flex items-center justify-center pr-2.5 pl-0.5 cursor-pointer transition-colors ${
+                            isVideoOn ? "text-[#7a7a7a] hover:text-[#1d1d1f]" : "text-white/80 hover:text-white"
+                        }`}
+                        title="Camera options"
+                    >
+                        <ChevronDown size={13} />
+                    </button>
 
-                    {/* VIDEO DEVICE MENU */}
+                    {/* VIDEO DROPDOWN MENU */}
                     {showVideoMenu && (
-                        <div className="absolute bottom-14 left-0 w-56 bg-white border border-slate-200 shadow-xl rounded-xl py-2 z-50">
-                            <div className="px-3 pb-2 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 mb-1">Select Camera</div>
-                            {videoDevices.length === 0 ? (
-                                <div className="px-3 py-2 text-sm text-slate-400">No cameras found</div>
-                            ) : (
-                                videoDevices.map(device => (
-                                    <button
-                                        key={device.deviceId}
-                                        onClick={() => {
-                                            setActiveVideoId(device.deviceId);
-                                            switchVideoDevice?.(device.deviceId);
-                                            setShowVideoMenu(false);
-                                        }}
-                                        className={`w-full text-left px-3 py-2.5 text-sm flex items-center justify-between transition-colors ${activeVideoId === device.deviceId ? "bg-blue-50 text-blue-700 font-semibold" : "hover:bg-slate-50 text-slate-700"}`}
-                                        title={device.label || `Camera ${device.deviceId.slice(0, 5)}`}
-                                    >
-                                        <span className="truncate pr-2">{device.label || `Camera ${device.deviceId.slice(0, 5)}`}</span>
-                                        {activeVideoId === device.deviceId && <Check size={15} className="shrink-0 text-blue-600" />}
-                                    </button>
-                                ))
-                            )}
+                        <div className="absolute bottom-14 left-0 w-64 bg-white border border-[#e0e0e0] shadow-xl rounded-2xl py-2 z-50 animate-scale-in">
+                            <div className="px-3.5 pb-2 text-[11px] font-bold text-[#7a7a7a] uppercase tracking-wider border-b border-[#f0f0f0]">
+                                Select Camera
+                            </div>
+                            <div className="max-h-60 overflow-y-auto py-1">
+                                {videoDevices.length === 0 ? (
+                                    <div className="px-3.5 py-2 text-xs text-[#7a7a7a]">No cameras found</div>
+                                ) : (
+                                    videoDevices.map((device) => (
+                                        <button
+                                            key={device.deviceId}
+                                            onClick={() => {
+                                                setActiveVideoId(device.deviceId);
+                                                switchVideoDevice?.(device.deviceId);
+                                                setShowVideoMenu(false);
+                                            }}
+                                            className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between transition-colors ${
+                                                activeVideoId === device.deviceId
+                                                    ? "bg-[#0066cc]/10 text-[#0066cc] font-semibold"
+                                                    : "hover:bg-[#f5f5f7] text-[#1d1d1f]"
+                                            }`}
+                                        >
+                                            <span className="truncate pr-2">
+                                                {device.label || `Camera ${device.deviceId.slice(0, 5)}`}
+                                            </span>
+                                            {activeVideoId === device.deviceId && (
+                                                <Check size={14} className="shrink-0 text-[#0066cc]" />
+                                            )}
+                                        </button>
+                                    ))
+                                )}
+                            </div>
                         </div>
                     )}
                 </div>
 
-                {/* SHARE */}
+                {/* 3. PRESENTATION (DESKTOP & TABLET) */}
                 <button
                     onClick={handleShareClick}
                     disabled={isAnotherUserSharing && !isLocalScreenSharing}
-                    className={`hidden sm:flex w-10 h-10 rounded-full items-center justify-center transition-all duration-205 cursor-pointer hover:scale-110 active:scale-95 border border-slate-200 ${
+                    className={`hidden sm:flex w-10 h-10 sm:w-11 sm:h-11 rounded-full items-center justify-center transition-all active:scale-95 cursor-pointer border ${
                         isAnotherUserSharing && !isLocalScreenSharing
-                            ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                            ? "bg-[#f5f5f7] text-[#cccccc] border-[#e0e0e0] cursor-not-allowed"
                             : isLocalScreenSharing
-                              ? "bg-[#ea4335] text-white hover:bg-[#d93025]"
-                              : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                              ? "bg-[#0066cc] text-white border-transparent shadow-xs"
+                              : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs"
                     }`}
                     title={
                         isAnotherUserSharing
-                            ? `${sharerLabel} is already sharing`
-                            : "Share screen"
+                            ? `${sharerLabel} is presenting`
+                            : isLocalScreenSharing
+                              ? "Stop presenting"
+                              : "Present screen"
                     }
                 >
-                    <Share size={16} />
+                    <Presentation size={18} />
                 </button>
 
-                <div className="hidden sm:block w-px h-6 bg-slate-200"></div>
-
-                {/* HAND */}
+                {/* 4. HAND RAISE */}
                 <button
                     onClick={toggleHandRaise}
-                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-90 cursor-pointer border border-slate-200 ${
+                    className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer border ${
                         isHandRaised
-                            ? "bg-[#2d5a27] text-white hover:bg-[#20401b]"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                            ? "bg-[#ff9500] text-white border-transparent shadow-xs"
+                            : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs"
                     }`}
+                    title={isHandRaised ? "Lower hand" : "Raise hand"}
                 >
-                    <span className="text-[18px]">🤚</span>
+                    <span className="text-base sm:text-lg">✋</span>
                 </button>
 
-                {/* REACTION */}
-                <div className="hidden sm:flex relative items-center shrink-0">
+                {/* 5. REACTIONS POPUP (DESKTOP) */}
+                <div className="hidden sm:flex relative items-center">
                     <button
                         onClick={() => setShowReactionMenu(!showReactionMenu)}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer border border-slate-200 ${
-                            showReactionMenu ? "bg-slate-200 text-slate-800" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border ${
+                            showReactionMenu
+                                ? "bg-slate-200 text-slate-900 border-slate-300 font-bold"
+                                : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
                         }`}
-                        title="React"
+                        title="Send reaction"
                     >
                         <Smile size={18} />
                     </button>
 
                     {showReactionMenu && (
-                        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 bg-white border border-slate-200 shadow-xl rounded-full py-2 px-3 z-50 flex gap-2 animate-scale-in">
-                            {["👍", "👎", "👏", "😂", "🎉", "❤️"].map(emoji => (
+                        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-xl border border-slate-200 shadow-2xl rounded-full py-2 px-3 z-50 flex items-center gap-2 animate-scale-in">
+                            {["👍", "❤️", "👏", "😂", "🎉", "🔥", "💡"].map((emoji) => (
                                 <button
                                     key={emoji}
                                     onClick={() => {
                                         onReaction?.(emoji);
+                                        setShowReactionMenu(false);
                                     }}
-                                    className="text-2xl hover:scale-125 active:scale-95 transition-transform cursor-pointer"
-                                    title={emoji}
+                                    className="text-2xl hover:scale-130 active:scale-95 transition-transform p-1 cursor-pointer"
+                                    title={`React with ${emoji}`}
                                 >
                                     {emoji}
                                 </button>
@@ -276,178 +325,124 @@ const Footer = ({
                     )}
                 </div>
 
-                {/* HOST MODERATION */}
-                {userRole === "host" ? (
-                    <div className="hidden sm:flex items-center gap-2">
-                        {/* USER PLUS */}
+                {/* 6. HOST CONTROLS POPUP (DESKTOP) */}
+                {userRole === "host" && (
+                    <div className="hidden sm:flex items-center gap-1.5">
                         <button
                             onClick={onAddParticipantsClick}
-                            className="w-10 h-10 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 hover:scale-110 active:scale-95 transition-all duration-205 cursor-pointer border border-slate-200"
-                            title="Add Participants"
+                            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all cursor-pointer"
+                            title="Add participants"
                         >
                             <UserPlus size={16} />
                         </button>
-                        <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 hover:bg-slate-200 rounded-full px-1.5 py-1 transition-all duration-300">
-                            {/* THREE DOTS BUTTON */}
+
+                        <div className="relative">
                             <button
-                                onClick={() =>
-                                    setIsHostControlsOpen(!isHostControlsOpen)
-                                }
-                                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-250 cursor-pointer ${
-                                    isHostControlsOpen
-                                        ? "bg-slate-350 text-slate-800"
-                                        : "text-slate-700 hover:bg-black/5"
+                                onClick={() => setIsHostControlsOpen(!isHostControlsOpen)}
+                                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                                    isHostControlsOpen ? "bg-slate-200 text-slate-900" : "text-slate-500 hover:bg-slate-100"
                                 }`}
-                                title="Host Controls"
+                                title="Host options"
                             >
-                                <MoreVertical
-                                    size={15}
-                                    className={`transition-transform duration-300 ${
-                                        isHostControlsOpen
-                                            ? "rotate-90 text-slate-800 font-bold"
-                                            : "text-slate-500"
-                                    }`}
-                                />
+                                <MoreVertical size={16} />
                             </button>
 
-                            {/* HOST CONTROLS INLINE EXPANSION */}
-                            <div
-                                className={`flex items-center gap-1 transition-all duration-300 ease-out overflow-hidden ${
-                                    isHostControlsOpen
-                                        ? "max-w-[120px] opacity-100 ml-1"
-                                        : "max-w-0 opacity-0 ml-0 pointer-events-none"
-                                }`}
-                            >
-                                {/* KICK PARTICIPANT */}
-                                <button
-                                    onClick={() => setIsKickDialogOpen(true)}
-                                    className="w-8 h-8 rounded-full flex items-center justify-center text-red-500 hover:bg-red-50 active:scale-95 transition-all cursor-pointer shrink-0"
-                                    title="Kick Participant"
-                                >
-                                    <UserMinus size={14} />
-                                </button>
-
-                                {/* END MEETING */}
-                                <button
-                                    onClick={() => {
-                                        if (
-                                            window.confirm(
-                                                "Are you sure you want to end the meeting for all participants?",
-                                            )
-                                        ) {
-                                            handleEndMeeting();
-                                        }
-                                    }}
-                                    className="w-8 h-8 rounded-full flex items-center justify-center bg-[#ea4335] text-white hover:bg-[#d93025] active:scale-95 transition-all cursor-pointer shadow-sm shrink-0"
-                                    title="End Meeting for All"
-                                >
-                                    <PhoneOff size={13} />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-slate-400 bg-slate-100 border border-slate-200">
-                        <MoreVertical size={16} />
-                    </div>
-                )}
-                
-                {/* MOBILE MORE OPTIONS */}
-                <div className="relative flex sm:hidden items-center shrink-0">
-                    <button
-                        onClick={() => setShowMobileMenu(!showMobileMenu)}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer border border-slate-200 ${
-                            showMobileMenu ? "bg-slate-200 text-slate-800" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                        }`}
-                        title="More Options"
-                    >
-                        <MoreVertical size={16} />
-                    </button>
-                    
-                    {showMobileMenu && (
-                        <div className="absolute bottom-14 right-0 bg-white border border-slate-200 shadow-xl rounded-xl py-3 w-56 z-50 flex flex-col gap-1 animate-scale-in origin-bottom-right">
-                            {/* Reactions Row */}
-                            <div className="flex items-center justify-between px-4 py-2 bg-slate-50/50 rounded-lg mx-2 mb-1 border border-slate-100">
-                                {["👍", "👎", "👏", "😂", "🎉", "❤️"].map(emoji => (
+                            {isHostControlsOpen && (
+                                <div className="absolute bottom-12 right-0 w-48 bg-white border border-slate-200 shadow-2xl rounded-2xl py-2 z-50 flex flex-col gap-1 animate-scale-in">
                                     <button
-                                        key={emoji}
                                         onClick={() => {
-                                            onReaction?.(emoji);
-                                            setShowMobileMenu(false);
+                                            setIsKickDialogOpen(true);
+                                            setIsHostControlsOpen(false);
                                         }}
-                                        className="text-xl hover:scale-125 active:scale-95 transition-transform cursor-pointer"
-                                        title={emoji}
+                                        className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 w-full text-left cursor-pointer"
                                     >
-                                        {emoji}
+                                        <UserMinus size={14} /> Remove participant
                                     </button>
-                                ))}
-                            </div>
-
-                            <button className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-slate-700 w-full text-left" onClick={() => { handleShareClick(); setShowMobileMenu(false); }}>
-                                <Share size={16} /> <span className="text-sm font-medium">Share Screen</span>
-                            </button>
-                            
-                            <button className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-slate-700 w-full text-left" onClick={() => { setActiveMenu?.("chat"); setShowMenuPage(true); setShowMobileMenu(false); setShowParticipants?.(false); setShowHandRaise?.(false); }}>
-                                <MessageSquare size={16} /> <span className="text-sm font-medium">Chat {unreadChatCount > 0 && <span className="text-red-500 font-bold">({unreadChatCount})</span>}</span>
-                            </button>
-                            
-                            <button className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-slate-700 w-full text-left" onClick={() => { setActiveMenu?.("notes"); setShowMenuPage(true); setShowMobileMenu(false); setShowParticipants?.(false); setShowHandRaise?.(false); }}>
-                                <FilePenLine size={16} /> <span className="text-sm font-medium">Notes</span>
-                            </button>
-                            
-                            <button className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-slate-700 w-full text-left" onClick={() => { setActiveMenu?.("assistance"); setShowMenuPage(true); setShowMobileMenu(false); setShowParticipants?.(false); setShowHandRaise?.(false); }}>
-                                <LayoutGrid size={16} /> <span className="text-sm font-medium">Assistance</span>
-                            </button>
-                            
-                            {userRole === "host" && (
-                               <>
-                                 <div className="w-full h-px bg-slate-100 my-1"></div>
-                                 <div className="px-4 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Host Controls</div>
-                                 <button className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-slate-700 w-full text-left" onClick={() => { onAddParticipantsClick(); setShowMobileMenu(false); }}>
-                                     <UserPlus size={16} /> <span className="text-sm font-medium">Add Participants</span>
-                                 </button>
-                                 <button className="flex items-center gap-3 px-4 py-2.5 hover:bg-red-50 text-red-600 w-full text-left" onClick={() => { setIsKickDialogOpen(true); setShowMobileMenu(false); }}>
-                                     <UserMinus size={16} /> <span className="text-sm font-medium">Kick Participant</span>
-                                 </button>
-                                 <button className="flex items-center gap-3 px-4 py-2.5 hover:bg-red-50 text-red-600 w-full text-left" onClick={() => {
-                                     setShowMobileMenu(false);
-                                     if (window.confirm("Are you sure you want to end the meeting for all participants?")) {
-                                         handleEndMeeting();
-                                     }
-                                 }}>
-                                     <PhoneOff size={16} /> <span className="text-sm font-medium">End Meeting</span>
-                                 </button>
-                               </>
+                                    <button
+                                        onClick={() => {
+                                            setIsHostControlsOpen(false);
+                                            if (window.confirm("End the meeting for all participants?")) {
+                                                handleEndMeeting();
+                                            }
+                                        }}
+                                        className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 w-full text-left cursor-pointer"
+                                    >
+                                        <PhoneOff size={14} /> End meeting for all
+                                    </button>
+                                </div>
                             )}
                         </div>
-                    )}
+                    </div>
+                )}
+
+                {/* 7. MOBILE MORE BUTTON (XS / SM <640px) */}
+                <div className="sm:hidden relative">
+                    <button
+                        onClick={() => setShowMobileMenu(true)}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer border ${
+                            unreadChatCount > 0
+                                ? "bg-indigo-50 border-indigo-200 text-indigo-700"
+                                : "bg-slate-100 text-slate-700 border-slate-200"
+                        }`}
+                        title="More options"
+                    >
+                        <MoreHorizontal size={18} />
+                        {unreadChatCount > 0 && (
+                            <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center">
+                                {unreadChatCount}
+                            </span>
+                        )}
+                    </button>
                 </div>
-                {/* LEAVE CALL BUTTON */}
+
+                {/* 8. LEAVE CALL BUTTON (ALWAYS VISIBLE & PROMINENT) */}
                 <button
                     onClick={handleLeave}
-                    className="w-12 h-10 rounded-full flex items-center justify-center bg-[#ea4335] text-white hover:bg-[#d93025] hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer shadow-md ml-1"
-                    title="Leave Call"
+                    className="h-10 sm:h-11 px-4 sm:px-5 rounded-full flex items-center justify-center gap-2 bg-[#ff3b30] hover:bg-[#ff453a] active:scale-95 text-white font-medium text-xs sm:text-sm tracking-[-0.12px] shadow-xs transition-all cursor-pointer shrink-0"
+                    title="Leave meeting"
                 >
                     <PhoneOff size={16} />
+                    <span className="hidden sm:inline">Leave</span>
                 </button>
             </div>
 
-            {/* RIGHT */}
-            <div className="hidden sm:absolute sm:right-6 sm:top-1/2 sm:-translate-y-1/2 pointer-events-auto sm:flex items-center gap-2 sm:gap-4 shrink-0">
+            {/* RIGHT SECTION (DESKTOP): SIDEBAR DOCKED TOOL BUTTONS */}
+            <div className="hidden sm:flex items-center gap-2.5">
+                {/* PARTICIPANTS */}
+                <button
+                    onClick={() => {
+                        setShowParticipants?.(!showParticipants);
+                        setShowMenuPage?.(false);
+                        setShowHandRaise?.(false);
+                    }}
+                    className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer border ${
+                        showParticipants
+                            ? "bg-[#0066cc] text-white border-transparent shadow-xs"
+                            : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs"
+                    }`}
+                    title="Participants"
+                >
+                    <Users size={16} />
+                </button>
+
                 {/* NOTES */}
-                <button 
+                <button
                     onClick={() => {
                         if (showMenuPage && activeMenu === "notes") {
                             setShowMenuPage(false);
                         } else {
                             setActiveMenu?.("notes");
                             setShowMenuPage(true);
-                            setShowParticipants(false);
-                            setShowHandRaise(false);
+                            setShowParticipants?.(false);
+                            setShowHandRaise?.(false);
                         }
                     }}
-                    className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer border border-slate-200"
-                    title="Open Notes"
+                    className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer border ${
+                        showMenuPage && activeMenu === "notes"
+                            ? "bg-[#0066cc] text-white border-transparent shadow-xs"
+                            : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs"
+                    }`}
+                    title="Meeting Notes"
                 >
                     <FilePenLine size={16} />
                 </button>
@@ -460,22 +455,26 @@ const Footer = ({
                         } else {
                             setActiveMenu?.("chat");
                             setShowMenuPage(true);
-                            setShowParticipants(false);
-                            setShowHandRaise(false);
+                            setShowParticipants?.(false);
+                            setShowHandRaise?.(false);
                         }
                     }}
-                    className="relative w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer border border-slate-200"
-                    title="Open Chat"
+                    className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer border ${
+                        showMenuPage && activeMenu === "chat"
+                            ? "bg-[#0066cc] text-white border-transparent shadow-xs"
+                            : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs"
+                    }`}
+                    title="Chat"
                 >
                     <MessageSquare size={16} />
                     {unreadChatCount > 0 && (
-                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-sm ring-2 ring-white animate-pulse">
-                            {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#ff3b30] text-[9px] font-bold text-white shadow-xs ring-2 ring-white">
+                            {unreadChatCount > 9 ? "9+" : unreadChatCount}
                         </span>
                     )}
                 </button>
 
-                {/* MENU (AI) */}
+                {/* AI ASSISTANT */}
                 <button
                     onClick={() => {
                         if (showMenuPage && activeMenu === "assistance") {
@@ -483,62 +482,247 @@ const Footer = ({
                         } else {
                             setActiveMenu?.("assistance");
                             setShowMenuPage(true);
-                            setShowParticipants(false);
-                            setShowHandRaise(false);
+                            setShowParticipants?.(false);
+                            setShowHandRaise?.(false);
                         }
                     }}
-                    className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer border border-slate-200"
+                    className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border ${
+                        showMenuPage && activeMenu === "assistance"
+                            ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                    }`}
+                    title="AI Meeting Assistant"
                 >
-                    <LayoutGrid size={16} />
+                    <Sparkles size={16} />
                 </button>
             </div>
 
+            {/* MOBILE SLIDE-UP DRAWER (FOR XS & SM DEVICES) */}
+            {showMobileMenu && (
+                <div
+                    className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex flex-col justify-end sm:hidden animate-fade-in"
+                    onClick={() => setShowMobileMenu(false)}
+                >
+                    <div
+                        className="bg-white rounded-t-3xl p-5 shadow-2xl flex flex-col gap-4 animate-slide-up"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <span className="font-bold text-sm text-slate-900">Meeting Options</span>
+                            <button
+                                onClick={() => setShowMobileMenu(false)}
+                                className="p-1 rounded-full hover:bg-slate-100 text-slate-500"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {/* REACTION ROW */}
+                        <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
+                            {["👍", "❤️", "👏", "😂", "🎉", "🔥", "💡"].map((emoji) => (
+                                <button
+                                    key={emoji}
+                                    onClick={() => {
+                                        onReaction?.(emoji);
+                                        setShowMobileMenu(false);
+                                    }}
+                                    className="text-2xl hover:scale-125 active:scale-95 transition-transform"
+                                >
+                                    {emoji}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* GRID OF ACTIONS */}
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <button
+                                onClick={() => {
+                                    handleShareClick?.();
+                                    setShowMobileMenu(false);
+                                }}
+                                className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold text-left"
+                            >
+                                <Presentation size={16} className="text-indigo-600" />
+                                <span>{isLocalScreenSharing ? "Stop Presenting" : "Present Screen"}</span>
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    setShowParticipants?.(true);
+                                    setShowMenuPage?.(false);
+                                    setShowHandRaise?.(false);
+                                    setShowMobileMenu(false);
+                                }}
+                                className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold text-left"
+                            >
+                                <Users size={16} className="text-[#0066cc]" />
+                                <span>Participants</span>
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    setActiveMenu?.("chat");
+                                    setShowMenuPage?.(true);
+                                    setShowParticipants?.(false);
+                                    setShowHandRaise?.(false);
+                                    setShowMobileMenu(false);
+                                }}
+                                className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold text-left relative"
+                            >
+                                <MessageSquare size={16} className="text-indigo-600" />
+                                <span>Chat {unreadChatCount > 0 && `(${unreadChatCount})`}</span>
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    setActiveMenu?.("notes");
+                                    setShowMenuPage?.(true);
+                                    setShowParticipants?.(false);
+                                    setShowHandRaise?.(false);
+                                    setShowMobileMenu(false);
+                                }}
+                                className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold text-left"
+                            >
+                                <FilePenLine size={16} className="text-indigo-600" />
+                                <span>Notes</span>
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    setActiveMenu?.("assistance");
+                                    setShowMenuPage?.(true);
+                                    setShowParticipants?.(false);
+                                    setShowHandRaise?.(false);
+                                    setShowMobileMenu(false);
+                                }}
+                                className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold text-left"
+                            >
+                                <Sparkles size={16} className="text-indigo-600" />
+                                <span>AI Assistant</span>
+                            </button>
+
+                            {userRole === "host" && (
+                                <>
+                                    <button
+                                        onClick={() => {
+                                            onAddParticipantsClick?.();
+                                            setShowMobileMenu(false);
+                                        }}
+                                        className="flex items-center gap-3 p-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold text-left col-span-2"
+                                    >
+                                        <UserPlus size={16} />
+                                        <span>Invite People</span>
+                                    </button>
+
+                                    <button
+                                        onClick={() => {
+                                            setIsKickDialogOpen(true);
+                                            setShowMobileMenu(false);
+                                        }}
+                                        className="flex items-center gap-3 p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold text-left"
+                                    >
+                                        <UserMinus size={16} />
+                                        <span>Remove Participant</span>
+                                    </button>
+
+                                    <button
+                                        onClick={() => {
+                                            setShowMobileMenu(false);
+                                            if (window.confirm("End the meeting for all participants?")) {
+                                                handleEndMeeting();
+                                            }
+                                        }}
+                                        className="flex items-center gap-3 p-3 rounded-2xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-semibold text-left"
+                                    >
+                                        <PhoneOff size={16} />
+                                        <span>End Meeting</span>
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* KICK PARTICIPANT DIALOG MODAL */}
             <Dialog open={isKickDialogOpen} onOpenChange={setIsKickDialogOpen}>
-                <DialogContent className="w-[380px] p-6 bg-white border border-slate-200 rounded-3xl shadow-2xl z-[99999] text-slate-800">
+                <DialogContent className="w-[92vw] sm:max-w-md p-6 bg-white border border-slate-200/90 rounded-3xl shadow-2xl z-[99999] text-slate-800">
                     <DialogHeader>
-                        <DialogTitle className="text-base font-bold text-slate-900">
-                            Kick a Participant
-                        </DialogTitle>
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
+                                <UserMinus size={20} />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-base font-bold text-slate-900 leading-tight">
+                                    Remove Participant
+                                </DialogTitle>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Select a participant to remove them from the call
+                                </p>
+                            </div>
+                        </div>
                     </DialogHeader>
 
-                    <div className="mt-4 max-h-[220px] overflow-y-auto flex flex-col gap-2">
-                        {liveParticipants.filter((p) => p.user_id !== userId)
-                            .length === 0 ? (
-                            <div className="text-xs text-slate-400 py-4 text-center italic">
-                                No other participants in the meeting
+                    <div className="mt-3 flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-0.5">
+                        {liveParticipants.filter((p) => p.user_id !== userId).length === 0 ? (
+                            <div className="py-8 flex flex-col items-center justify-center text-center">
+                                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
+                                    <Users size={22} />
+                                </div>
+                                <p className="text-sm font-semibold text-slate-700">No other participants</p>
+                                <p className="text-xs text-slate-400 mt-0.5">There are currently no other people in this meeting.</p>
                             </div>
                         ) : (
                             liveParticipants
                                 .filter((p) => p.user_id !== userId)
-                                .map((p) => {
-                                    const cleanName = p.name
-                                        ? p.name.replace(/_[a-zA-Z0-9]{5}$/, "")
-                                        : "Guest";
+                                .map((participant) => {
+                                    const initial = (participant.name || "P").trim().charAt(0).toUpperCase();
                                     return (
                                         <div
-                                            key={p.id || p.user_id}
-                                            className="flex items-center justify-between w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100/70 rounded-xl border border-slate-100 transition-all"
+                                            key={participant.user_id}
+                                            className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 transition-all"
                                         >
-                                            <span className="text-xs font-semibold text-slate-700 truncate max-w-[180px]">
-                                                {cleanName}
-                                            </span>
-                                            <button
-                                                onClick={() => {
-                                                    setIsKickDialogOpen(false);
-                                                    handleKickParticipant(
-                                                        p.user_id,
-                                                        cleanName,
-                                                    );
-                                                }}
-                                                className="text-xs text-red-500 font-bold hover:text-red-700 cursor-pointer bg-transparent border-none hover:underline"
-                                            >
-                                                Kick
-                                            </button>
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 border border-indigo-200/60">
+                                                    {initial}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <span className="text-sm font-semibold text-slate-800 block truncate">
+                                                        {participant.name || "Participant"}
+                                                    </span>
+                                                    <span className="flex items-center gap-1.5 text-[10px] text-emerald-600 font-medium">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                                        In meeting
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        handleKickParticipant?.(participant.user_id, participant.name);
+                                                        setIsKickDialogOpen(false);
+                                                    }}
+                                                    className="px-3.5 py-1.5 rounded-full bg-[#ff3b30] hover:bg-[#ff453a] active:scale-95 text-white text-xs font-semibold tracking-[-0.22px] transition-all cursor-pointer shadow-xs"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
                                         </div>
                                     );
                                 })
                         )}
+                    </div>
+
+                    <div className="mt-2 pt-3 border-t border-slate-100 flex justify-end">
+                        <button
+                            type="button"
+                            onClick={() => setIsKickDialogOpen(false)}
+                            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-all"
+                        >
+                            Cancel
+                        </button>
                     </div>
                 </DialogContent>
             </Dialog>
