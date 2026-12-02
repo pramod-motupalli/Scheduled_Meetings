@@ -24,3 +24,4 @@ dist-ssr
 *.sw?
 .env.production
 dist-sdk
+Huddle/app1/frontend1/public/sdk/huddle.iife.js
