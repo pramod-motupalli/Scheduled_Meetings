@@ -373,7 +373,7 @@ export default function HuddlePage() {
       </main>
 
       {/* Right Rail */}
-      <aside className="w-full xl:w-[400px] xl:max-w-[400px] bg-[#F7F8FA] xl:border-l border-t xl:border-t-0 border-slate-200/80 p-5 sm:p-6 flex flex-col gap-5 xl:overflow-y-auto shrink-0">
+      <aside className="w-full xl:w-[400px] xl:max-w-[400px] bg-[#F7F8FA] xl:border-l border-t xl:border-t-0 border-slate-200/80 p-4 sm:p-5 flex flex-col gap-4 shrink-0">
         <CreateHuddle />
         <MiniCalendar />
       </aside>

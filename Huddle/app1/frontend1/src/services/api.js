@@ -8,6 +8,7 @@ let sdkConfig = {
   publicKey: "",
   sessionToken: "",
   refreshSession: null,
+  onClose: null,
 };
 
 export function configureSdkApi({
@@ -17,6 +18,7 @@ export function configureSdkApi({
   publicKey = "",
   sessionToken = "",
   refreshSession = sdkConfig.refreshSession,
+  onClose = sdkConfig.onClose,
 } = {}) {
   const normalizedBase = apiBaseUrl ? apiBaseUrl.replace(/\/$/, "") : "";
   const normalizedWs = wsUrl ? wsUrl.replace(/\/$/, "") : "";
@@ -29,6 +31,7 @@ export function configureSdkApi({
     publicKey,
     sessionToken,
     refreshSession,
+    onClose,
   };
   if (normalizedBase) {
     api.defaults.baseURL = normalizedBase;

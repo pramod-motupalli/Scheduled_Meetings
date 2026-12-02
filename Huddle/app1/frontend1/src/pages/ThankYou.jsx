@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Home, Video, CheckCircle2 } from "lucide-react";
+import { getSdkConfig } from "@/services/api";
 
 export default function ThankYou() {
     const navigate = useNavigate();
@@ -9,6 +10,13 @@ export default function ThankYou() {
     const { company, letter, api_key, meetingId, role, name } = location.state || {};
 
     const handleGoHome = () => {
+        const sdk = getSdkConfig();
+        if (sdk.enabled) {
+            if (typeof sdk.onClose === "function") {
+                sdk.onClose();
+            }
+            return;
+        }
         const token = localStorage.getItem("token");
         if (token) {
             navigate("/dashboard");

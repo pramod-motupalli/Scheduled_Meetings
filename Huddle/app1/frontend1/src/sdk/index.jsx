@@ -80,6 +80,12 @@ function createHuddleInstance(config = {}) {
       publicKey,
       sessionToken: currentToken,
       refreshSession,
+      onClose: () => {
+        unmount();
+        if (typeof onEvent === "function") {
+          onEvent({ type: "closed", detail: {} });
+        }
+      },
     });
     scheduleProactiveRefresh(currentToken);
   };
