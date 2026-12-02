@@ -44,7 +44,6 @@ const api = axios.create({
   baseURL: "",  // relative; backend1 routes live under /socket.io via proxy
   headers: {
     "Content-Type": "application/json",
-    "ngrok-skip-browser-warning": "true",
   },
 });
 
@@ -114,7 +113,6 @@ export const microserviceApi = axios.create({
   baseURL: "",  // relative; all /api/* calls are proxied to :8000 by Vite
   headers: {
     "Content-Type": "application/json",
-    "ngrok-skip-browser-warning": "true",
   },
 });
 

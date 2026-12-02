@@ -1,6 +1,6 @@
-import { A as e, C as t, D as n, E as r, M as i, N as a, O as o, S as s, T as c, _ as l, a as u, b as d, c as f, d as p, f as m, g as h, h as g, i as _, j as v, k as y, m as b, n as x, o as S, p as C, r as w, t as T, v as E, w as D, x as O, y as k } from "./button-CMLwJp2v.js";
-import { B as A, C as j, D as M, E as ee, F as N, H as P, I as F, L as I, M as te, N as L, O as R, R as z, S as B, T as ne, U as re, V as ie, W as ae, _ as oe, a as se, b as ce, c as le, d as ue, f as de, g as fe, h as pe, i as me, k as he, l as ge, m as _e, o as ve, p as ye, r as be, s as xe, t as Se, u as Ce, v as we, w as Te, x as V, y as Ee, z as De } from "./Sidebar-DbKZvuNB.js";
-import { a as Oe, i as ke, n as Ae, r as je, t as Me } from "./card-B57BYioy.js";
+import { A as e, C as t, D as n, E as r, M as i, N as a, O as o, S as s, T as c, _ as l, a as u, b as d, c as f, d as p, f as m, g as h, h as g, i as _, j as v, k as y, m as b, n as x, o as S, p as C, r as w, t as T, v as E, w as D, x as O, y as k } from "./button-B-bmF7fc.js";
+import { B as A, C as j, D as M, E as ee, F as N, H as P, I as F, L as I, M as te, N as L, O as R, R as z, S as B, T as ne, U as re, V as ie, W as ae, _ as oe, a as se, b as ce, c as le, d as ue, f as de, g as fe, h as pe, i as me, k as he, l as ge, m as _e, o as ve, p as ye, r as be, s as xe, t as Se, u as Ce, v as we, w as Te, x as V, y as Ee, z as De } from "./Sidebar-DPZHFkGs.js";
+import { a as Oe, i as ke, n as Ae, r as je, t as Me } from "./card-DOtkzFcM.js";
 //#region node_modules/scheduler/cjs/scheduler.production.js
 var Ne = /* @__PURE__ */ v(((e) => {
 	function t(e, t) {
@@ -18439,7 +18439,7 @@ function Wm() {
 }
 //#endregion
 //#region src/App.jsx
-var Gm = (0, H.lazy)(() => import("./Meeting-CjFuNg1b.js")), Km = (0, H.lazy)(() => import("./MeetingLobby-arQ3t9Z_.js")), qm = () => /* @__PURE__ */ (0, U.jsx)("div", {
+var Gm = (0, H.lazy)(() => import("./Meeting-DKaJ5VLD.js")), Km = (0, H.lazy)(() => import("./MeetingLobby-BWCapVYK.js")), qm = () => /* @__PURE__ */ (0, U.jsx)("div", {
 	className: "p-8",
 	children: "Profile Page (Placeholder)"
 }), Jm = () => /* @__PURE__ */ (0, U.jsx)("div", {
