@@ -1,38 +1,72 @@
-from pathlib import Path
 import os
+import socket
+import urllib.parse as urlparse
+from pathlib import Path
+
+from corsheaders.defaults import default_headers, default_methods
 from dotenv import load_dotenv
-# pyrefly: ignore [missing-import]
-from decouple import config
 
-env = os.getenv('DJANGO_ENV', 'local')
-if env == 'production':
-    load_dotenv('.env.production', override=False)
-else:
-    load_dotenv('.env.local', override=False)
-
-# Always load .env as fallback
-load_dotenv('.env', override=False)
-
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-bqdu)hd=0g_u+qt^n(2u@2ak@=bg#1wk83r0^yg(3m%!b9*g&y')
-if env == 'production' and SECRET_KEY.startswith('django-insecure-'):
-    raise ValueError("SECRET_KEY environment variable must be set to a secure value in production.")
+load_dotenv(BASE_DIR / '.env', override=False)
 
-AUTH_JWT_SECRET = os.getenv('AUTH_JWT_SECRET', '')
-AUTH_JWKS_URL = os.getenv('AUTH_JWKS_URL', 'http://127.0.0.1:5000/.well-known/jwks.json')
-JWT_PUBLIC_KEY = os.getenv('JWT_PUBLIC_KEY', '')
-API_KEY_HMAC_SECRET = os.getenv('API_KEY_HMAC_SECRET', SECRET_KEY)
-SDK_JWT_SECRET = os.getenv('SDK_JWT_SECRET', SECRET_KEY)
+DJANGO_ENV = os.getenv('DJANGO_ENV', 'local').lower()
+IS_PRODUCTION = DJANGO_ENV == 'production'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
+def _env_bool(name: str, default: bool = False) -> bool:
+    return os.getenv(name, str(default)).strip().lower() in ('true', '1', 'yes')
 
-# Application definition
+
+def _env_list(name: str, default: str = '') -> list[str]:
+    return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
+
+# Core & Security
+
+# DEBUG = False if IS_PRODUCTION else _env_bool('DEBUG', default=True)
+DEBUG = True
+
+SECRET_KEY = os.getenv('SECRET_KEY', '').strip()
+if IS_PRODUCTION:
+    if not SECRET_KEY or SECRET_KEY.startswith('django-insecure-') or SECRET_KEY == 'your-secret-key':
+        raise ValueError("SECRET_KEY must be set to a strong, unique value in production.")
+
+AUTH_JWT_SECRET = os.getenv('AUTH_JWT_SECRET')
+AUTH_JWKS_URL = os.getenv('AUTH_JWKS_URL')
+JWT_PUBLIC_KEY = os.getenv('JWT_PUBLIC_KEY')
+API_KEY_HMAC_SECRET = os.getenv('API_KEY_HMAC_SECRET') 
+SDK_JWT_SECRET = os.getenv('SDK_JWT_SECRET') 
+
+if IS_PRODUCTION:
+    ALLOWED_HOSTS = _env_list('ALLOWED_HOSTS')
+    if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
+        raise ValueError("ALLOWED_HOSTS must be explicitly configured without wildcards in production.")
+else:
+    ALLOWED_HOSTS = _env_list('ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]')
+
+X_API_KEY = os.getenv('X_API_KEY')
+VALID_API_KEYS = _env_list('VALID_API_KEYS')
+
+# Production transport & header hardening
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+
+if IS_PRODUCTION:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = _env_bool('SECURE_SSL_REDIRECT', default=True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', 31536000))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+
+# Applications & Middleware
+
 INSTALLED_APPS = [
     'daphne',
     'django.contrib.admin',
@@ -84,11 +118,11 @@ TEMPLATES = [
 WSGI_APPLICATION = 'backend.wsgi.application'
 ASGI_APPLICATION = 'backend.asgi.application'
 
-import urllib.parse as urlparse
 
-# Database configuration
-if env == 'production':
-    database_url = os.getenv("DATABASE_URL")
+# Database
+
+if IS_PRODUCTION:
+    database_url = os.getenv('DATABASE_URL')
     if not database_url:
         raise ValueError("DATABASE_URL environment variable is required for production.")
 
@@ -96,7 +130,7 @@ if env == 'production':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
-            'NAME': url.path[1:],
+            'NAME': url.path.lstrip('/'),
             'USER': url.username,
             'PASSWORD': url.password,
             'HOST': url.hostname,
@@ -106,10 +140,9 @@ if env == 'production':
     query = urlparse.parse_qs(url.query)
     if 'sslmode' in query:
         DATABASES['default']['OPTIONS'] = {
-            'sslmode': query['sslmode'][0]
+            'sslmode': query['sslmode'][0],
         }
 else:
-    # --- SQLite (local dev) ---
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -117,58 +150,48 @@ else:
         }
     }
 
-# Email configuration defined below in unified block
+# Authentication & Password Validation
 
-# Password validation
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+AUTHENTICATION_BACKENDS = [
+    'apps.meetings.auth_backends.EmailOrUsernameModelBackend',
 ]
 
-# Internationalization
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
+
+LOGIN_REDIRECT_URL = '/api/super-admin/dashboard/'
+LOGIN_URL = '/api/login/'
+
+# Internationalization & Static Files
+
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Asia/Kolkata'
 USE_I18N = True
 USE_TZ = True
 
-# Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-# CORS configuration
-from corsheaders.defaults import default_headers
-CORS_ALLOW_HEADERS = list(default_headers) + ["x-api-key", "x-api-secret"]
-# Allow specific origins (frontend, backend1, microservices) and ngrok URLs if provided
-CORS_ALLOWED_ORIGINS = [
-    os.getenv('NGROK_FRONTEND_URL', ''),
-]
-# Remove empty strings and ensure scheme is present
-CORS_ALLOWED_ORIGINS = [origin for origin in CORS_ALLOWED_ORIGINS if origin]
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# CORS & CSRF (Microservice Origin Allowlist)
+
+FRONTEND_URL = os.getenv('FRONTEND_URL')
+
+_default_dev_origins = 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173'
+
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_METHODS = list(default_methods)
+CORS_ALLOW_HEADERS = list(default_headers) + ['x-api-key', 'x-api-secret']
 
-if not CORS_ALLOWED_ORIGINS:
-    CORS_ALLOWED_ORIGINS = [
-        "http://localhost:3000",
-        "http://localhost:5173",
-        'https://192.168.0.123:3000',
-    ]
+CORS_ALLOWED_ORIGINS = _env_list('CORS_ALLOWED_ORIGINS', '' if IS_PRODUCTION else _default_dev_origins)
+CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS') or list(CORS_ALLOWED_ORIGINS)
 
-CSRF_TRUSTED_ORIGINS = [
-    'https://*.ngrok-free.dev',
-    'http://localhost:3000',
-    'https://192.168.0.123:3000',
-]
+# Django REST Framework
 
-# REST Framework settings
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'backend.authentication.ApiKeyAuthentication',
@@ -177,126 +200,101 @@ REST_FRAMEWORK = {
         'apps.meetings.permissions.HasAPIKey',
     ),
     'DEFAULT_FILTER_BACKENDS': [
-        'django_filters.rest_framework.DjangoFilterBackend'
+        'django_filters.rest_framework.DjangoFilterBackend',
     ],
 }
 
+if not DEBUG:
+    REST_FRAMEWORK['DEFAULT_RENDERER_CLASSES'] = (
+        'rest_framework.renderers.JSONRenderer',
+    )
 
-# Realtime Channels & Cache (Strictly Redis / Memurai, with In-Memory fallback for local dev)
-import socket
-if os.getenv("REDIS_URL"):
-    redis_url = os.getenv("REDIS_URL")
-elif os.getenv("DOCKER_ENV"):
-    redis_url = "redis://redis-cache:6379/0"
+# Cache & Realtime Channels (Redis with local-dev in-memory fallback)
+
+if os.getenv('REDIS_URL'):
+    redis_url = os.getenv('REDIS_URL')
+elif os.getenv('DOCKER_ENV'):
+    redis_url = 'redis://redis-cache:6379/0'
 else:
-    redis_url = "redis://127.0.0.1:6379/1"
+    redis_url = 'redis://127.0.0.1:6379/1'
 
-def _check_redis_connection(url):
+
+def _is_redis_reachable(url: str) -> bool:
     try:
-        import urllib.parse
-        parsed = urllib.parse.urlparse(url)
-        host = parsed.hostname or "127.0.0.1"
+        parsed = urlparse.urlparse(url)
+        host = parsed.hostname or '127.0.0.1'
         port = parsed.port or 6379
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(0.3)
-        s.connect((host, port))
-        s.close()
-        return True
-    except Exception:
+        with socket.create_connection((host, port), timeout=0.3):
+            return True
+    except OSError:
         return False
 
-if _check_redis_connection(redis_url):
+
+if _is_redis_reachable(redis_url):
     CACHES = {
-        "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
-            "LOCATION": redis_url,
-            "OPTIONS": {
-                "socket_timeout": 30,
-                "socket_connect_timeout": 30,
-                "retry_on_timeout": True,
-                "protocol": 2,
-            }
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': redis_url,
+            'OPTIONS': {
+                'socket_timeout': 30,
+                'socket_connect_timeout': 30,
+                'retry_on_timeout': True,
+                'protocol': 2,
+            },
         }
     }
     CHANNEL_LAYERS = {
-        "default": {
-            "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {
-                "hosts": [{
-                    "address": redis_url,
-                    "socket_timeout": 30,
-                    "socket_connect_timeout": 30,
-                    "retry_on_timeout": True,
-                    "protocol": 2,
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                'hosts': [{
+                    'address': redis_url,
+                    'socket_timeout': 30,
+                    'socket_connect_timeout': 30,
+                    'retry_on_timeout': True,
+                    'protocol': 2,
                 }],
             },
         },
     }
 else:
-    if env == 'production':
+    if IS_PRODUCTION:
         raise RuntimeError(f"Redis is required in production but unreachable at {redis_url}")
     CACHES = {
-        "default": {
-            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-            "LOCATION": "unique-huddle-local",
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'unique-huddle-local',
         }
     }
     CHANNEL_LAYERS = {
-        "default": {
-            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        'default': {
+            'BACKEND': 'channels.layers.InMemoryChannelLayer',
         },
     }
 
-X_API_KEY = os.getenv("X_API_KEY", "")
+# Email
 
-# Email Backend Settings (reloaded)
-# Email configuration: use console backend in DEBUG for local development
-if DEBUG:
-    EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
-else:
-    EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_BACKEND = os.getenv(
+    'EMAIL_BACKEND',
+)
+EMAIL_HOST = os.getenv('EMAIL_HOST')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT'))
+EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', default=True)
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL')
 
-EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
-EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
-EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
-EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+# LiveKit & WebSocket
 
-# Ensure DEFAULT_FROM_EMAIL is set so send_mail has a valid sender address
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'no-reply@localhost')
+LIVEKIT_URL = os.getenv('LIVEKIT_URL')
+LIVEKIT_API_KEY = os.getenv('LIVEKIT_API_KEY')
+LIVEKIT_API_SECRET = os.getenv('LIVEKIT_API_SECRET')
+WS_URL = os.getenv('WS_URL', '')
 
-# Valid API Keys allowed to connect to microservices
-VALID_API_KEYS = os.getenv(
-    'VALID_API_KEYS',
-    ''
-).split(',')
 
-# Frontend configuration – prefer ngrok URL if set
-FRONTEND_URL = os.getenv('NGROK_FRONTEND_URL', os.getenv('FrontendURL', 'http://localhost:3000'))
+# Celery
 
-# Redirect URL after successful login
-LOGIN_REDIRECT_URL = '/api/super-admin/dashboard/'
-
-# URL where users are redirected for login
-LOGIN_URL = '/api/login/'
-
-AUTHENTICATION_BACKENDS = [
-    'apps.meetings.auth_backends.EmailOrUsernameModelBackend',
-]
-
-# CACHES is defined dynamically above alongside CHANNEL_LAYERS
-
-# LiveKit & WebSocket Server Settings
-LIVEKIT_URL = os.getenv("LIVEKIT_URL", "http://localhost:7880")
-LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "devkey")
-LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "secret")
-WS_URL = os.getenv("WS_URL", "")
-
-# Celery Configuration
-CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6379/1")
-CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/2")
-CELERY_TASK_ALWAYS_EAGER = os.getenv("CELERY_TASK_ALWAYS_EAGER", "True" if env != "production" else "False") == "True"
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL')
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND')
+CELERY_TASK_ALWAYS_EAGER = _env_bool('CELERY_TASK_ALWAYS_EAGER')
 CELERY_TASK_EAGER_PROPAGATES = True
-
-
-

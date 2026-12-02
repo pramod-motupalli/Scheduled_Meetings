@@ -1,6 +1,6 @@
-import { A as e, C as t, D as n, E as r, M as i, N as a, O as o, S as s, T as c, _ as l, a as u, b as d, c as f, d as p, f as m, g as h, h as g, i as _, j as v, k as y, m as b, n as x, o as S, p as C, r as w, t as T, v as E, w as D, x as O, y as k } from "./button-CYWPG_PQ.js";
-import { B as A, C as j, D as M, E as ee, F as N, H as P, I as F, L as I, M as te, N as L, O as R, R as z, S as B, T as ne, U as re, V as ie, W as ae, _ as oe, a as se, b as ce, c as le, d as ue, f as de, g as fe, h as pe, i as me, k as he, l as ge, m as _e, o as ve, p as ye, r as be, s as xe, t as Se, u as Ce, v as we, w as Te, x as V, y as Ee, z as De } from "./Sidebar-D63Zmwv_.js";
-import { a as Oe, i as ke, n as Ae, r as je, t as Me } from "./card-DeQzaogs.js";
+import { A as e, C as t, D as n, E as r, M as i, N as a, O as o, S as s, T as c, _ as l, a as u, b as d, c as f, d as p, f as m, g as h, h as g, i as _, j as v, k as y, m as b, n as x, o as S, p as C, r as w, t as T, v as E, w as D, x as O, y as k } from "./button-CMLwJp2v.js";
+import { B as A, C as j, D as M, E as ee, F as N, H as P, I as F, L as I, M as te, N as L, O as R, R as z, S as B, T as ne, U as re, V as ie, W as ae, _ as oe, a as se, b as ce, c as le, d as ue, f as de, g as fe, h as pe, i as me, k as he, l as ge, m as _e, o as ve, p as ye, r as be, s as xe, t as Se, u as Ce, v as we, w as Te, x as V, y as Ee, z as De } from "./Sidebar-DbKZvuNB.js";
+import { a as Oe, i as ke, n as Ae, r as je, t as Me } from "./card-B57BYioy.js";
 //#region node_modules/scheduler/cjs/scheduler.production.js
 var Ne = /* @__PURE__ */ v(((e) => {
 	function t(e, t) {
@@ -7596,6 +7596,20 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 			type: e,
 			detail: t
 		});
+	}, re = async (n, r = {}) => {
+		let i = () => o().sessionToken || t, a = (t) => fetch(n, {
+			...r,
+			headers: {
+				...r.headers,
+				"X-Api-Key": e,
+				Authorization: `Bearer ${t}`
+			}
+		}), s = await a(i());
+		if (s.status === 401 && typeof o().refreshSession == "function") try {
+			let e = await o().refreshSession();
+			e && (s = await a(e));
+		} catch {}
+		return s;
 	};
 	(0, H.useEffect)(() => {
 		if (d !== "lobby") return;
@@ -7623,7 +7637,7 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 		let e = setInterval(() => w((e) => e + 1), 1e3);
 		return () => clearInterval(e);
 	}, [d]);
-	let re = (e) => {
+	let ae = (e) => {
 		let t = [], n = (e, n) => {
 			t.push({
 				sid: e.sid,
@@ -7635,7 +7649,7 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 			});
 		};
 		n(e.localParticipant, !0), e.remoteParticipants.forEach((e) => n(e, !1)), S(t);
-	}, ae = (e) => {
+	}, oe = (e) => {
 		let t = (e) => {
 			let t = B.current.get(e.sid);
 			t && e.trackPublications.forEach((e) => {
@@ -7648,81 +7662,71 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 		t(e.localParticipant), e.remoteParticipants.forEach(t);
 	};
 	(0, H.useEffect)(() => {
-		z.current && d === "active" && ae(z.current);
+		z.current && d === "active" && oe(z.current);
 	}, [x, d]);
-	let oe = async (r) => {
-		r.preventDefault(), m(""), F(!0);
+	let se = async (e) => {
+		e.preventDefault(), m(""), F(!0);
 		try {
-			let r = n.replace(/\/$/, ""), i = k.split(",").map((e) => e.trim()).filter(Boolean), a = await fetch(`${r}/api/v1/sdk/meetings/schedule/`, {
+			let e = n.replace(/\/$/, ""), t = k.split(",").map((e) => e.trim()).filter(Boolean), r = await re(`${e}/api/v1/sdk/meetings/schedule/`, {
 				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"X-Api-Key": e,
-					Authorization: `Bearer ${t}`
-				},
+				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
 					title: T.trim(),
 					description: M.trim(),
 					datetime: new Date(D).toISOString(),
-					participant_emails: i
+					participant_emails: t
 				})
-			}), o = await a.json();
-			if (!a.ok) throw Error(o.error || o.detail || "Unable to schedule interview.");
-			te(o.meeting), ne("scheduled", { meeting: o.meeting });
+			}), i = await r.json();
+			if (!r.ok) throw Error(i.error || i.detail || "Unable to schedule interview.");
+			te(i.meeting), ne("scheduled", { meeting: i.meeting });
 		} catch (e) {
 			m(e.message || "Failed to schedule interview."), ne("error", { message: e.message });
 		} finally {
 			F(!1);
 		}
-	}, se = async () => {
+	}, ce = async () => {
 		m(""), f("connecting");
 		try {
-			let r = n.replace(/\/$/, ""), i = await fetch(`${r}/api/v1/sdk/meetings/${encodeURIComponent(l)}/join/`, {
-				method: "GET",
-				headers: {
-					"X-Api-Key": e,
-					Authorization: `Bearer ${t}`
-				}
-			}), a = await i.json();
-			if (!i.ok) throw Error(a.error || a.detail || "Unable to join meeting.");
-			b(a.meeting);
-			let s = new A({
+			let e = await re(`${n.replace(/\/$/, "")}/api/v1/sdk/meetings/${encodeURIComponent(l)}/join/`, { method: "GET" }), t = await e.json();
+			if (!e.ok) throw Error(t.error || t.detail || "Unable to join meeting.");
+			b(t.meeting);
+			let r = new A({
 				adaptiveStream: !0,
 				dynacast: !0
 			});
-			z.current = s, s.on(ie.ParticipantConnected, () => re(s)).on(ie.ParticipantDisconnected, () => re(s)).on(ie.TrackSubscribed, () => re(s)).on(ie.LocalTrackPublished, () => re(s)).on(ie.ActiveSpeakersChanged, () => re(s)).on(ie.Disconnected, () => {
+			z.current = r, r.on(ie.ParticipantConnected, () => ae(r)).on(ie.ParticipantDisconnected, () => ae(r)).on(ie.TrackSubscribed, () => ae(r)).on(ie.LocalTrackPublished, () => ae(r)).on(ie.ActiveSpeakersChanged, () => ae(r)).on(ie.Disconnected, () => {
 				ne("left", { meetingCode: l }), f("lobby");
 			});
-			let c = o().enabled && o().livekitUrl || a.livekit_url;
-			await s.connect(c, a.livekit_token), await s.localParticipant.setCameraEnabled(_), await s.localParticipant.setMicrophoneEnabled(h), re(s), f("active"), ne("joined", {
+			let i = o().enabled && o().livekitUrl || t.livekit_url;
+			await r.connect(i, t.livekit_token), await r.localParticipant.setCameraEnabled(_), await r.localParticipant.setMicrophoneEnabled(h), ae(r), f("active"), ne("joined", {
 				meetingCode: l,
-				meeting: a.meeting
+				meeting: t.meeting
 			});
 		} catch (e) {
 			m(e.message || "Connection failed."), f("lobby"), ne("error", { message: e.message });
 		}
-	}, ce = async () => {
-		z.current &&= (await z.current.disconnect(), null), c && c();
 	}, le = async () => {
+		z.current &&= (await z.current.disconnect(), null), c && c();
+	}, ue = async () => {
 		let e = !h;
 		g(e), z.current && await z.current.localParticipant.setMicrophoneEnabled(e);
-	}, ue = async () => {
+	}, de = async () => {
 		let e = !_;
 		v(e), z.current && await z.current.localParticipant.setCameraEnabled(e);
-	}, de = (e) => `${String(Math.floor(e / 60)).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`, fe = ["huddle-shell", a === "inline" ? "huddle-shell--inline" : d === "active" ? "huddle-shell--stage" : "huddle-shell--modal"].join(" "), pe = d === "schedule" ? "Schedule Interview" : y?.title || `Room ${l}`, me = d === "schedule" ? I ? "Interview scheduled" : "Create a new interview room" : d === "active" ? `${de(C)} · ${x.length} in room` : "Ready to join", he = /* @__PURE__ */ (0, U.jsxs)("div", {
-		className: fe,
+	}, fe = (e) => `${String(Math.floor(e / 60)).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`, pe = ["huddle-shell", a === "inline" ? "huddle-shell--inline" : d === "active" ? "huddle-shell--stage" : "huddle-shell--modal"].join(" "), me = d === "schedule" ? "Schedule Interview" : y?.title || `Room ${l}`, he = d === "schedule" ? I ? "Interview scheduled" : "Create a new interview room" : d === "active" ? `${fe(C)} · ${x.length} in room` : "Ready to join", ge = /* @__PURE__ */ (0, U.jsxs)("div", {
+		className: pe,
 		children: [/* @__PURE__ */ (0, U.jsxs)("div", {
 			className: "huddle-header",
 			children: [/* @__PURE__ */ (0, U.jsxs)("div", { children: [/* @__PURE__ */ (0, U.jsx)("h2", {
 				className: "huddle-title",
-				children: pe
+				children: me
 			}), /* @__PURE__ */ (0, U.jsx)("span", {
 				className: "huddle-meta",
-				children: me
+				children: he
 			})] }), a === "modal" && /* @__PURE__ */ (0, U.jsx)("button", {
 				type: "button",
 				className: "huddle-close",
-				onClick: ce,
+				onClick: le,
 				"aria-label": "Close",
 				children: "✕"
 			})]
@@ -7767,7 +7771,7 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 					})
 				]
 			}) : /* @__PURE__ */ (0, U.jsxs)("form", {
-				onSubmit: oe,
+				onSubmit: se,
 				style: {
 					display: "flex",
 					flexDirection: "column",
@@ -7823,7 +7827,7 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 						children: [a === "modal" && /* @__PURE__ */ (0, U.jsx)("button", {
 							type: "button",
 							className: "huddle-btn",
-							onClick: ce,
+							onClick: le,
 							children: "Cancel"
 						}), /* @__PURE__ */ (0, U.jsx)("button", {
 							type: "submit",
@@ -7855,19 +7859,19 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 					/* @__PURE__ */ (0, U.jsx)("button", {
 						type: "button",
 						className: `huddle-btn ${h ? "huddle-btn--active" : ""}`,
-						onClick: le,
+						onClick: ue,
 						children: h ? "Mute" : "Unmute"
 					}),
 					/* @__PURE__ */ (0, U.jsx)("button", {
 						type: "button",
 						className: `huddle-btn ${_ ? "huddle-btn--active" : ""}`,
-						onClick: ue,
+						onClick: de,
 						children: _ ? "Stop video" : "Start video"
 					}),
 					/* @__PURE__ */ (0, U.jsx)("button", {
 						type: "button",
 						className: "huddle-btn huddle-btn--danger",
-						onClick: ce,
+						onClick: le,
 						children: "Leave"
 					})
 				]
@@ -7917,7 +7921,7 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 				] }), /* @__PURE__ */ (0, U.jsx)("button", {
 					type: "button",
 					className: "huddle-btn huddle-btn--primary",
-					onClick: se,
+					onClick: ce,
 					disabled: d === "connecting",
 					children: d === "connecting" ? "Connecting..." : "Join room"
 				})]
@@ -7926,8 +7930,8 @@ function Re({ publicKey: e, sessionToken: t, apiBaseUrl: n = "", meetingCode: r 
 	});
 	return a === "modal" ? /* @__PURE__ */ (0, U.jsx)("div", {
 		className: "huddle-backdrop",
-		children: he
-	}) : he;
+		children: ge
+	}) : ge;
 }
 var ze = m("at-sign", [["circle", {
 	cx: "12",
@@ -18435,7 +18439,7 @@ function Wm() {
 }
 //#endregion
 //#region src/App.jsx
-var Gm = (0, H.lazy)(() => import("./Meeting-Ba_sEaU0.js")), Km = (0, H.lazy)(() => import("./MeetingLobby-Y7-NvZKc.js")), qm = () => /* @__PURE__ */ (0, U.jsx)("div", {
+var Gm = (0, H.lazy)(() => import("./Meeting-CjFuNg1b.js")), Km = (0, H.lazy)(() => import("./MeetingLobby-arQ3t9Z_.js")), qm = () => /* @__PURE__ */ (0, U.jsx)("div", {
 	className: "p-8",
 	children: "Profile Page (Placeholder)"
 }), Jm = () => /* @__PURE__ */ (0, U.jsx)("div", {
@@ -18594,37 +18598,87 @@ function ah(e, { fullHeight: t = !1 } = {}) {
 		root: (0, Ie.createRoot)(a)
 	};
 }
-function oh(e = {}) {
-	let { publicKey: t, sessionToken: r, apiBaseUrl: i = "", wsUrl: a = "", livekitUrl: o = "", meetingCode: s = "", onEvent: c } = e;
+function oh(e) {
+	try {
+		let t = String(e || "").split(".");
+		if (t.length !== 3) return null;
+		let n = t[1].replace(/-/g, "+").replace(/_/g, "/"), r = n + "=".repeat((4 - n.length % 4) % 4), i = JSON.parse(atob(r));
+		return typeof i.exp == "number" ? i.exp * 1e3 : null;
+	} catch {
+		return null;
+	}
+}
+function sh(e = {}) {
+	let { publicKey: t, sessionToken: r, apiBaseUrl: i = "", wsUrl: a = "", livekitUrl: o = "", meetingCode: s = "", refreshSessionToken: c, onEvent: l } = e;
 	if (!t || !t.startsWith("pk_")) throw Error("Huddle requires a valid publicKey starting with 'pk_'.");
-	let l = r || "", u = null;
-	n({
-		apiBaseUrl: i,
-		wsUrl: a,
-		livekitUrl: o,
-		publicKey: t,
-		sessionToken: l
-	});
-	let d = () => {
-		if (!l) throw Error("Huddle SDK requires a sessionToken minted by your backend.");
-	}, f = () => {
-		u &&= (u.root.unmount(), u.host.remove(), null);
-	}, p = (e, r, s = {}) => {
-		d(), n({
+	let u = r || "", d = null, f = null, p = null, m = () => {
+		f !== null && (clearTimeout(f), f = null);
+	}, h = (e) => {
+		u = e || "", n({
 			apiBaseUrl: i,
 			wsUrl: a,
 			livekitUrl: o,
 			publicKey: t,
-			sessionToken: l
-		});
-		let c = s.route || "/dashboard";
-		f();
-		let p = r === "inline", { host: m, root: h } = ah(e, { fullHeight: p });
-		if (u = {
-			host: m,
-			root: h
-		}, p) {
-			h.render(/* @__PURE__ */ (0, U.jsx)("div", {
+			sessionToken: u,
+			refreshSession: g
+		}), _(u);
+	}, g = async () => p || (p = (async () => {
+		let e = i.replace(/\/$/, "");
+		if (u) try {
+			let n = await fetch(`${e}/api/v1/sdk/session/refresh/`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"X-Api-Key": t,
+					Authorization: `Bearer ${u}`
+				},
+				body: JSON.stringify(s ? { meeting_code: s } : {})
+			});
+			if (n.ok) {
+				let e = await n.json();
+				if (e?.session_token) return h(e.session_token), typeof l == "function" && l({
+					type: "tokenRefreshed",
+					detail: { expiresIn: e.expires_in }
+				}), e.session_token;
+			}
+		} catch {}
+		if (typeof c == "function") {
+			let e = await c();
+			if (e) return h(e), typeof l == "function" && l({
+				type: "tokenRefreshed",
+				detail: {}
+			}), e;
+		}
+		throw Error("Unable to refresh Huddle session token.");
+	})().finally(() => {
+		p = null;
+	}), p);
+	function _(e) {
+		m();
+		let t = oh(e);
+		if (!t) return;
+		let n = t - Date.now();
+		if (n <= 0) return;
+		let r = Math.min(6e4, Math.floor(n / 2)), i = Math.min(Math.max(n - r, 5e3), 2147483647);
+		f = setTimeout(() => {
+			g().catch(() => {});
+		}, i);
+	}
+	h(u);
+	let v = () => {
+		if (!u) throw Error("Huddle SDK requires a sessionToken minted by your backend.");
+	}, y = () => {
+		m(), d &&= (d.root.unmount(), d.host.remove(), null);
+	}, b = (e, t, n = {}) => {
+		v(), h(u);
+		let r = n.route || "/dashboard";
+		y();
+		let i = t === "inline", { host: a, root: o } = ah(e, { fullHeight: i });
+		if (d = {
+			host: a,
+			root: o
+		}, i) {
+			o.render(/* @__PURE__ */ (0, U.jsx)("div", {
 				style: {
 					width: "100%",
 					height: "100%",
@@ -18632,11 +18686,11 @@ function oh(e = {}) {
 					position: "relative",
 					overflow: "auto"
 				},
-				children: /* @__PURE__ */ (0, U.jsx)(nh, { initialRoute: c })
+				children: /* @__PURE__ */ (0, U.jsx)(nh, { initialRoute: r })
 			}));
 			return;
 		}
-		h.render(/* @__PURE__ */ (0, U.jsx)("div", {
+		o.render(/* @__PURE__ */ (0, U.jsx)("div", {
 			style: {
 				position: "fixed",
 				inset: 0,
@@ -18661,7 +18715,7 @@ function oh(e = {}) {
 				},
 				children: [/* @__PURE__ */ (0, U.jsx)("button", {
 					type: "button",
-					onClick: f,
+					onClick: y,
 					"aria-label": "Close Huddle",
 					style: {
 						position: "absolute",
@@ -18688,106 +18742,104 @@ function oh(e = {}) {
 						height: "100%",
 						overflow: "auto"
 					},
-					children: /* @__PURE__ */ (0, U.jsx)(nh, { initialRoute: c })
+					children: /* @__PURE__ */ (0, U.jsx)(nh, { initialRoute: r })
 				})]
 			})
 		}));
-	}, m = (e, n, r = {}) => {
-		if (r.view === "app") return p(e, n, r);
-		d();
+	}, x = (e, n, r = {}) => {
+		if (r.view === "app") return b(e, n, r);
+		v();
 		let a = r.view || "lobby", o = r.meetingCode || s;
 		if (a !== "schedule" && !o) throw Error("meetingCode is required.");
-		f();
-		let { host: m, root: h } = ah(e);
-		u = {
-			host: m,
-			root: h
-		}, h.render(/* @__PURE__ */ (0, U.jsx)(Re, {
+		y();
+		let { host: c, root: f } = ah(e);
+		d = {
+			host: c,
+			root: f
+		}, f.render(/* @__PURE__ */ (0, U.jsx)(Re, {
 			publicKey: t,
-			sessionToken: l,
+			sessionToken: u,
 			apiBaseUrl: i,
 			meetingCode: o,
 			initialView: a,
 			mode: n,
-			onEvent: c,
-			onClose: f
+			onEvent: l,
+			onClose: y
 		}));
-	}, h = async ({ title: e, datetime: n, endDatetime: r, participantEmails: a = [], description: o = "", isWaitingRoomEnabled: s = !1 } = {}) => {
-		if (d(), !e || !n) throw Error("title and datetime are required to schedule an interview.");
-		let u = i.replace(/\/$/, ""), f = await fetch(`${u}/api/v1/sdk/meetings/schedule/`, {
-			method: "POST",
+	}, S = async (e, n = {}) => {
+		v();
+		let r = i.replace(/\/$/, ""), a = (i) => fetch(`${r}${e}`, {
+			...n,
 			headers: {
-				"Content-Type": "application/json",
+				...n.headers,
 				"X-Api-Key": t,
-				Authorization: `Bearer ${l}`
-			},
+				Authorization: `Bearer ${i}`
+			}
+		}), o = await a(u);
+		if (o.status === 401) try {
+			o = await a(await g());
+		} catch {}
+		return o;
+	}, C = async ({ title: e, datetime: t, endDatetime: n, participantEmails: r = [], description: i = "", isWaitingRoomEnabled: a = !1 } = {}) => {
+		if (v(), !e || !t) throw Error("title and datetime are required to schedule an interview.");
+		let o = await S("/api/v1/sdk/meetings/schedule/", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				title: e,
-				description: o,
-				datetime: n,
-				end_datetime: r,
-				participant_emails: a,
-				is_waiting_room_enabled: s
+				description: i,
+				datetime: t,
+				end_datetime: n,
+				participant_emails: r,
+				is_waiting_room_enabled: a
 			})
-		}), p = await f.json();
-		if (!f.ok) throw Error(p.error || p.detail || "Unable to schedule interview.");
-		return typeof c == "function" && c({
+		}), s = await o.json();
+		if (!o.ok) throw Error(s.error || s.detail || "Unable to schedule interview.");
+		return typeof l == "function" && l({
 			type: "scheduled",
-			detail: { meeting: p.meeting }
-		}), p.meeting;
+			detail: { meeting: s.meeting }
+		}), s.meeting;
 	};
 	return {
 		open(e = {}) {
-			m(document.body, "modal", e);
+			x(document.body, "modal", e);
 		},
 		openSchedule(e = {}) {
-			m(document.body, "modal", {
+			x(document.body, "modal", {
 				...e,
 				view: "schedule"
 			});
 		},
 		openApp(e = {}) {
-			p(document.body, "modal", e);
+			b(document.body, "modal", e);
 		},
 		mount(e, t = {}) {
 			let n = typeof e == "string" ? document.querySelector(e) : e;
 			if (!n) throw Error("Huddle.mount target element not found.");
-			m(n, "inline", t);
+			x(n, "inline", t);
 		},
 		mountApp(e, t = {}) {
 			let n = typeof e == "string" ? document.querySelector(e) : e;
 			if (!n) throw Error("Huddle.mountApp target element not found.");
-			p(n, "inline", t);
+			b(n, "inline", t);
 		},
-		scheduleInterview: h,
-		scheduleMeeting: h,
+		scheduleInterview: C,
+		scheduleMeeting: C,
 		listMeetings: async () => {
-			d();
-			let e = i.replace(/\/$/, ""), n = await fetch(`${e}/api/v1/sdk/meetings/`, {
-				method: "GET",
-				headers: {
-					"X-Api-Key": t,
-					Authorization: `Bearer ${l}`
-				}
-			}), r = await n.json();
-			if (!n.ok) throw Error(r.error || r.detail || "Unable to fetch meetings.");
-			return r.meetings || [];
+			let e = await S("/api/v1/sdk/meetings/", { method: "GET" }), t = await e.json();
+			if (!e.ok) throw Error(t.error || t.detail || "Unable to fetch meetings.");
+			return t.meetings || [];
 		},
+		refreshSession: g,
 		setSessionToken(e) {
-			l = e, n({
-				apiBaseUrl: i,
-				wsUrl: a,
-				livekitUrl: o,
-				publicKey: t,
-				sessionToken: e
-			});
+			h(e);
 		},
-		destroy: f
+		destroy: y
 	};
 }
-function sh(e = {}) {
-	return oh(e);
+function ch(e = {}) {
+	return sh(e);
 }
-sh.init = oh, typeof window < "u" && (window.Huddle = sh);
+ch.init = sh, typeof window < "u" && (window.Huddle = ch);
 //#endregion
-export { sh as default };
+export { ch as default };

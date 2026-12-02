@@ -31,6 +31,19 @@ function createShadowHost(targetEl, { fullHeight = false } = {}) {
   return { host, root: createRoot(mountNode) };
 }
 
+function decodeJwtExpMs(token) {
+  try {
+    const parts = String(token || "").split(".");
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 function createHuddleInstance(config = {}) {
   const {
     publicKey,
@@ -39,6 +52,7 @@ function createHuddleInstance(config = {}) {
     wsUrl = "",
     livekitUrl = "",
     meetingCode: defaultMeetingCode = "",
+    refreshSessionToken,
     onEvent,
   } = config;
 
@@ -48,8 +62,101 @@ function createHuddleInstance(config = {}) {
 
   let currentToken = initialToken || "";
   let activeInstance = null;
+  let refreshTimerId = null;
+  let pendingRefreshPromise = null;
 
-  configureSdkApi({ apiBaseUrl, wsUrl, livekitUrl, publicKey, sessionToken: currentToken });
+  const clearRefreshTimer = () => {
+    if (refreshTimerId !== null) {
+      clearTimeout(refreshTimerId);
+      refreshTimerId = null;
+    }
+  };
+
+  const applySessionToken = (token) => {
+    currentToken = token || "";
+    configureSdkApi({
+      apiBaseUrl,
+      wsUrl,
+      livekitUrl,
+      publicKey,
+      sessionToken: currentToken,
+      refreshSession,
+    });
+    scheduleProactiveRefresh(currentToken);
+  };
+
+  const refreshSession = async () => {
+    if (pendingRefreshPromise) {
+      return pendingRefreshPromise;
+    }
+
+    pendingRefreshPromise = (async () => {
+      const base = apiBaseUrl.replace(/\/$/, "");
+      if (currentToken) {
+        try {
+          const res = await fetch(`${base}/api/v1/sdk/session/refresh/`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Api-Key": publicKey,
+              Authorization: `Bearer ${currentToken}`,
+            },
+            body: JSON.stringify(defaultMeetingCode ? { meeting_code: defaultMeetingCode } : {}),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.session_token) {
+              applySessionToken(data.session_token);
+              if (typeof onEvent === "function") {
+                onEvent({ type: "tokenRefreshed", detail: { expiresIn: data.expires_in } });
+              }
+              return data.session_token;
+            }
+          }
+        } catch {
+          // Fall through to host callback if available
+        }
+      }
+
+      if (typeof refreshSessionToken === "function") {
+        const hostToken = await refreshSessionToken();
+        if (hostToken) {
+          applySessionToken(hostToken);
+          if (typeof onEvent === "function") {
+            onEvent({ type: "tokenRefreshed", detail: {} });
+          }
+          return hostToken;
+        }
+      }
+
+      throw new Error("Unable to refresh Huddle session token.");
+    })().finally(() => {
+      pendingRefreshPromise = null;
+    });
+
+    return pendingRefreshPromise;
+  };
+
+  function scheduleProactiveRefresh(token) {
+    clearRefreshTimer();
+    const expMs = decodeJwtExpMs(token);
+    if (!expMs) return;
+
+    const remainingMs = expMs - Date.now();
+    if (remainingMs <= 0) return;
+
+    // Refresh 60s before expiry (or halfway through if TTL is under 2 minutes).
+    const leadMs = Math.min(60_000, Math.floor(remainingMs / 2));
+    const delayMs = Math.min(Math.max(remainingMs - leadMs, 5_000), 2_147_483_647);
+
+    refreshTimerId = setTimeout(() => {
+      refreshSession().catch(() => {
+        // Silent in background; next API call or host callback can still recover.
+      });
+    }, delayMs);
+  }
+
+  applySessionToken(currentToken);
 
   const ensureToken = () => {
     if (!currentToken) {
@@ -58,6 +165,7 @@ function createHuddleInstance(config = {}) {
   };
 
   const unmount = () => {
+    clearRefreshTimer();
     if (activeInstance) {
       activeInstance.root.unmount();
       activeInstance.host.remove();
@@ -67,7 +175,7 @@ function createHuddleInstance(config = {}) {
 
   const renderApp = (targetEl, mode, options = {}) => {
     ensureToken();
-    configureSdkApi({ apiBaseUrl, wsUrl, livekitUrl, publicKey, sessionToken: currentToken });
+    applySessionToken(currentToken);
     const initialRoute = options.route || "/dashboard";
 
     unmount();
@@ -173,6 +281,31 @@ function createHuddleInstance(config = {}) {
     );
   };
 
+  const sdkFetch = async (path, init = {}) => {
+    ensureToken();
+    const base = apiBaseUrl.replace(/\/$/, "");
+    const doFetch = (token) =>
+      fetch(`${base}${path}`, {
+        ...init,
+        headers: {
+          ...init.headers,
+          "X-Api-Key": publicKey,
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+    let res = await doFetch(currentToken);
+    if (res.status === 401) {
+      try {
+        const nextToken = await refreshSession();
+        res = await doFetch(nextToken);
+      } catch {
+        // Return original 401 response so caller handles the error message.
+      }
+    }
+    return res;
+  };
+
   const scheduleInterview = async ({
     title,
     datetime,
@@ -185,13 +318,10 @@ function createHuddleInstance(config = {}) {
     if (!title || !datetime) {
       throw new Error("title and datetime are required to schedule an interview.");
     }
-    const base = apiBaseUrl.replace(/\/$/, "");
-    const res = await fetch(`${base}/api/v1/sdk/meetings/schedule/`, {
+    const res = await sdkFetch("/api/v1/sdk/meetings/schedule/", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Api-Key": publicKey,
-        Authorization: `Bearer ${currentToken}`,
       },
       body: JSON.stringify({
         title,
@@ -213,15 +343,7 @@ function createHuddleInstance(config = {}) {
   };
 
   const listMeetings = async () => {
-    ensureToken();
-    const base = apiBaseUrl.replace(/\/$/, "");
-    const res = await fetch(`${base}/api/v1/sdk/meetings/`, {
-      method: "GET",
-      headers: {
-        "X-Api-Key": publicKey,
-        Authorization: `Bearer ${currentToken}`,
-      },
-    });
+    const res = await sdkFetch("/api/v1/sdk/meetings/", { method: "GET" });
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.error || data.detail || "Unable to fetch meetings.");
@@ -262,9 +384,9 @@ function createHuddleInstance(config = {}) {
     scheduleInterview,
     scheduleMeeting: scheduleInterview,
     listMeetings,
+    refreshSession,
     setSessionToken(token) {
-      currentToken = token;
-      configureSdkApi({ apiBaseUrl, wsUrl, livekitUrl, publicKey, sessionToken: token });
+      applySessionToken(token);
     },
     destroy: unmount,
   };

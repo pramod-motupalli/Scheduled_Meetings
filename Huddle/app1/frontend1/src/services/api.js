@@ -7,6 +7,7 @@ let sdkConfig = {
   livekitUrl: "",
   publicKey: "",
   sessionToken: "",
+  refreshSession: null,
 };
 
 export function configureSdkApi({
@@ -15,6 +16,7 @@ export function configureSdkApi({
   livekitUrl = "",
   publicKey = "",
   sessionToken = "",
+  refreshSession = sdkConfig.refreshSession,
 } = {}) {
   const normalizedBase = apiBaseUrl ? apiBaseUrl.replace(/\/$/, "") : "";
   const normalizedWs = wsUrl ? wsUrl.replace(/\/$/, "") : "";
@@ -26,6 +28,7 @@ export function configureSdkApi({
     livekitUrl: normalizedLk,
     publicKey,
     sessionToken,
+    refreshSession,
   };
   if (normalizedBase) {
     api.defaults.baseURL = normalizedBase;
@@ -66,6 +69,20 @@ const attachRefreshInterceptor = (instance) => {
       const originalRequest = error.config;
       if (error.response?.status === 401 && !originalRequest?._retry) {
         originalRequest._retry = true;
+        if (sdkConfig.enabled) {
+          if (typeof sdkConfig.refreshSession === "function") {
+            try {
+              const nextToken = await sdkConfig.refreshSession();
+              if (nextToken) {
+                originalRequest.headers.Authorization = `Bearer ${nextToken}`;
+                return instance(originalRequest);
+              }
+            } catch (sdkRefreshError) {
+              return Promise.reject(sdkRefreshError);
+            }
+          }
+          return Promise.reject(error);
+        }
         try {
           const refreshToken = localStorage.getItem("refresh");
           if (refreshToken) {

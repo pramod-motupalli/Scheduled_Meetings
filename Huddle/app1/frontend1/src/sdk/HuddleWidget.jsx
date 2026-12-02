@@ -47,6 +47,32 @@ export default function HuddleWidget({
     }
   };
 
+  const widgetFetch = async (url, init = {}) => {
+    const activeToken = () => getSdkConfig().sessionToken || sessionToken;
+    const doFetch = (token) =>
+      fetch(url, {
+        ...init,
+        headers: {
+          ...init.headers,
+          "X-Api-Key": publicKey,
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+    let res = await doFetch(activeToken());
+    if (res.status === 401 && typeof getSdkConfig().refreshSession === "function") {
+      try {
+        const nextToken = await getSdkConfig().refreshSession();
+        if (nextToken) {
+          res = await doFetch(nextToken);
+        }
+      } catch {
+        // Fall through with original 401 response
+      }
+    }
+    return res;
+  };
+
   // Start local camera preview in lobby
   useEffect(() => {
     if (phase !== "lobby") return;
@@ -142,12 +168,10 @@ export default function HuddleWidget({
         .map((s) => s.trim())
         .filter(Boolean);
 
-      const res = await fetch(`${base}/api/v1/sdk/meetings/schedule/`, {
+      const res = await widgetFetch(`${base}/api/v1/sdk/meetings/schedule/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Api-Key": publicKey,
-          Authorization: `Bearer ${sessionToken}`,
         },
         body: JSON.stringify({
           title: schedTitle.trim(),
@@ -177,12 +201,8 @@ export default function HuddleWidget({
 
     try {
       const base = apiBaseUrl.replace(/\/$/, "");
-      const res = await fetch(`${base}/api/v1/sdk/meetings/${encodeURIComponent(meetingCode)}/join/`, {
+      const res = await widgetFetch(`${base}/api/v1/sdk/meetings/${encodeURIComponent(meetingCode)}/join/`, {
         method: "GET",
-        headers: {
-          "X-Api-Key": publicKey,
-          Authorization: `Bearer ${sessionToken}`,
-        },
       });
       const data = await res.json();
       if (!res.ok) {

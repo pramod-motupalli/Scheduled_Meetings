@@ -2028,44 +2028,54 @@ H.Axios = En, H.CanceledError = Ft, H.CancelToken = Dn, H.isCancel = Pt, H.VERSI
 }, H.spread = On, H.isAxiosError = kn, H.mergeConfig = Yt, H.AxiosHeaders = R, H.formToJSON = (e) => kt(L.isHTMLForm(e) ? new FormData(e) : e), H.getAdapter = yn.getAdapter, H.HttpStatusCode = An, H.default = H;
 //#endregion
 //#region src/services/api.js
-var Mn = {
+var U = {
 	enabled: !1,
 	apiBaseUrl: "",
 	wsUrl: "",
 	livekitUrl: "",
 	publicKey: "",
-	sessionToken: ""
+	sessionToken: "",
+	refreshSession: null
 };
-function Nn({ apiBaseUrl: e = "", wsUrl: t = "", livekitUrl: n = "", publicKey: r = "", sessionToken: i = "" } = {}) {
-	let a = e ? e.replace(/\/$/, "") : "", o = t ? t.replace(/\/$/, "") : "", s = n ? n.replace(/\/$/, "") : "";
-	Mn = {
+function Mn({ apiBaseUrl: e = "", wsUrl: t = "", livekitUrl: n = "", publicKey: r = "", sessionToken: i = "", refreshSession: a = U.refreshSession } = {}) {
+	let o = e ? e.replace(/\/$/, "") : "", s = t ? t.replace(/\/$/, "") : "", c = n ? n.replace(/\/$/, "") : "";
+	U = {
 		enabled: !!(r || i),
-		apiBaseUrl: a,
-		wsUrl: o,
-		livekitUrl: s,
+		apiBaseUrl: o,
+		wsUrl: s,
+		livekitUrl: c,
 		publicKey: r,
-		sessionToken: i
-	}, a && (Fn.defaults.baseURL = a, Ln.defaults.baseURL = a);
+		sessionToken: i,
+		refreshSession: a
+	}, o && (Pn.defaults.baseURL = o, In.defaults.baseURL = o);
 }
-function Pn() {
-	return Mn;
+function Nn() {
+	return U;
 }
-var Fn = H.create({
+var Pn = H.create({
 	baseURL: "",
 	headers: {
 		"Content-Type": "application/json",
 		"ngrok-skip-browser-warning": "true"
 	}
 });
-Fn.interceptors.request.use((e) => {
+Pn.interceptors.request.use((e) => {
 	let t = localStorage.getItem("token");
 	return t && (e.headers.Authorization = `Bearer ${t}`), e;
 }, (e) => Promise.reject(e));
-var In = (e) => {
+var Fn = (e) => {
 	e.interceptors.response.use((e) => e, async (t) => {
 		let n = t.config;
 		if (t.response?.status === 401 && !n?._retry) {
-			n._retry = !0;
+			if (n._retry = !0, U.enabled) {
+				if (typeof U.refreshSession == "function") try {
+					let t = await U.refreshSession();
+					if (t) return n.headers.Authorization = `Bearer ${t}`, e(n);
+				} catch (e) {
+					return Promise.reject(e);
+				}
+				return Promise.reject(t);
+			}
 			try {
 				let t = localStorage.getItem("refresh");
 				if (t) {
@@ -2073,41 +2083,41 @@ var In = (e) => {
 					if (r.data && r.data.access) return localStorage.setItem("token", r.data.access), n.headers.Authorization = `Bearer ${r.data.access}`, e(n);
 				}
 			} catch (e) {
-				return Mn.enabled ? Promise.reject(e) : (localStorage.removeItem("token"), localStorage.removeItem("refresh"), window.location.href = "/login", Promise.reject(e));
+				return U.enabled ? Promise.reject(e) : (localStorage.removeItem("token"), localStorage.removeItem("refresh"), window.location.href = "/login", Promise.reject(e));
 			}
 		}
 		return Promise.reject(t);
 	});
 };
-In(Fn);
-var Ln = H.create({
+Fn(Pn);
+var In = H.create({
 	baseURL: "",
 	headers: {
 		"Content-Type": "application/json",
 		"ngrok-skip-browser-warning": "true"
 	}
-}), Rn = null;
-async function zn() {
+}), Ln = null;
+async function Rn() {
 	let e = sessionStorage.getItem("huddle_session_token"), t = Number(sessionStorage.getItem("huddle_session_expires_at") || 0);
-	return e && t > Date.now() + 3e4 ? e : (Rn ||= Fn.post("/api/auth/huddle-token/", {}).then((e) => {
+	return e && t > Date.now() + 3e4 ? e : (Ln ||= Pn.post("/api/auth/huddle-token/", {}).then((e) => {
 		let t = e.data?.session_token, n = Number(e.data?.expires_in || 900);
 		return t && (sessionStorage.setItem("huddle_session_token", t), sessionStorage.setItem("huddle_session_expires_at", String(Date.now() + n * 1e3))), t || null;
 	}).catch(() => null).finally(() => {
-		Rn = null;
-	}), Rn);
+		Ln = null;
+	}), Ln);
 }
-Ln.interceptors.request.use(async (e) => {
-	if (Mn.enabled) return Mn.publicKey && (e.headers["X-Api-Key"] = Mn.publicKey), Mn.sessionToken && (e.headers.Authorization = `Bearer ${Mn.sessionToken}`), e;
+In.interceptors.request.use(async (e) => {
+	if (U.enabled) return U.publicKey && (e.headers["X-Api-Key"] = U.publicKey), U.sessionToken && (e.headers.Authorization = `Bearer ${U.sessionToken}`), e;
 	let t = localStorage.getItem("token");
 	if (t) {
-		let n = await zn();
+		let n = await Rn();
 		e.headers.Authorization = `Bearer ${n || t}`;
 	}
 	return e;
-}, (e) => Promise.reject(e)), In(Ln);
+}, (e) => Promise.reject(e)), Fn(In);
 //#endregion
 //#region node_modules/react/cjs/react-jsx-runtime.production.js
-var Bn = /* @__PURE__ */ o(((e) => {
+var zn = /* @__PURE__ */ o(((e) => {
 	var t = Symbol.for("react.transitional.element"), n = Symbol.for("react.fragment");
 	function r(e, n, r) {
 		var i = null;
@@ -2122,13 +2132,13 @@ var Bn = /* @__PURE__ */ o(((e) => {
 		};
 	}
 	e.Fragment = n, e.jsx = r, e.jsxs = r;
-})), Vn = /* @__PURE__ */ o(((e, t) => {
-	t.exports = Bn();
-})), U = /* @__PURE__ */ l(d(), 1);
-function Hn(e) {
+})), Bn = /* @__PURE__ */ o(((e, t) => {
+	t.exports = zn();
+})), W = /* @__PURE__ */ l(d(), 1);
+function Vn(e) {
 	return typeof e == "object" && !!e && "pathname" in e && "search" in e && "hash" in e && "state" in e && "key" in e;
 }
-function Un(e = {}) {
+function Hn(e = {}) {
 	let { initialEntries: t = ["/"], initialIndex: n, v5Compat: r = !1 } = e, i;
 	i = t.map((e, t) => u(e, typeof e == "string" ? null : e.state, t === 0 ? "default" : void 0, typeof e == "string" ? void 0 : e.mask));
 	let a = c(n ?? i.length - 1), o = "POP", s = null;
@@ -2139,11 +2149,11 @@ function Un(e = {}) {
 		return i[a];
 	}
 	function u(e, t = null, n, r) {
-		let a = Gn(i ? l().pathname : "/", e, t, n, r);
-		return G(a.pathname.charAt(0) === "/", `relative pathnames are not supported in memory history: ${JSON.stringify(e)}`), a;
+		let a = Wn(i ? l().pathname : "/", e, t, n, r);
+		return K(a.pathname.charAt(0) === "/", `relative pathnames are not supported in memory history: ${JSON.stringify(e)}`), a;
 	}
 	function d(e) {
-		return typeof e == "string" ? e : Kn(e);
+		return typeof e == "string" ? e : Gn(e);
 	}
 	return {
 		get index() {
@@ -2160,7 +2170,7 @@ function Un(e = {}) {
 			return new URL(d(e), "http://localhost");
 		},
 		encodeLocation(e) {
-			let t = typeof e == "string" ? qn(e) : e;
+			let t = typeof e == "string" ? Kn(e) : e;
 			return {
 				pathname: t.pathname || "",
 				search: t.search || "",
@@ -2169,7 +2179,7 @@ function Un(e = {}) {
 		},
 		push(e, t) {
 			o = "PUSH";
-			let n = Hn(e) ? e : u(e, t);
+			let n = Vn(e) ? e : u(e, t);
 			a += 1, i.splice(a, i.length, n), r && s && s({
 				action: o,
 				location: n,
@@ -2178,7 +2188,7 @@ function Un(e = {}) {
 		},
 		replace(e, t) {
 			o = "REPLACE";
-			let n = Hn(e) ? e : u(e, t);
+			let n = Vn(e) ? e : u(e, t);
 			i[a] = n, r && s && s({
 				action: o,
 				location: n,
@@ -2201,10 +2211,10 @@ function Un(e = {}) {
 		}
 	};
 }
-function W(e, t) {
+function G(e, t) {
 	if (e === !1 || e == null) throw Error(t);
 }
-function G(e, t) {
+function K(e, t) {
 	if (!e) {
 		typeof console < "u" && console.warn(t);
 		try {
@@ -2212,24 +2222,24 @@ function G(e, t) {
 		} catch {}
 	}
 }
-function Wn() {
+function Un() {
 	return Math.random().toString(36).substring(2, 10);
 }
-function Gn(e, t, n = null, r, i) {
+function Wn(e, t, n = null, r, i) {
 	return {
 		pathname: typeof e == "string" ? e : e.pathname,
 		search: "",
 		hash: "",
-		...typeof t == "string" ? qn(t) : t,
+		...typeof t == "string" ? Kn(t) : t,
 		state: n,
-		key: t && t.key || r || Wn(),
+		key: t && t.key || r || Un(),
 		mask: i
 	};
 }
-function Kn({ pathname: e = "/", search: t = "", hash: n = "" }) {
+function Gn({ pathname: e = "/", search: t = "", hash: n = "" }) {
 	return t && t !== "?" && (e += t.charAt(0) === "?" ? t : "?" + t), n && n !== "#" && (e += n.charAt(0) === "#" ? n : "#" + n), e;
 }
-function qn(e) {
+function Kn(e) {
 	let t = {};
 	if (e) {
 		let n = e.indexOf("#");
@@ -2239,17 +2249,17 @@ function qn(e) {
 	}
 	return t;
 }
-function Jn(e, t, n = "/") {
-	return Yn(e, t, n, !1);
+function qn(e, t, n = "/") {
+	return Jn(e, t, n, !1);
 }
-function Yn(e, t, n, r, i) {
-	let a = mr((typeof t == "string" ? qn(t) : t).pathname || "/", n);
+function Jn(e, t, n, r, i) {
+	let a = pr((typeof t == "string" ? Kn(t) : t).pathname || "/", n);
 	if (a == null) return null;
-	let o = i ?? Zn(e), s = null, c = pr(a);
-	for (let e = 0; s == null && e < o.length; ++e) s = ur(o[e], c, r);
+	let o = i ?? Xn(e), s = null, c = fr(a);
+	for (let e = 0; s == null && e < o.length; ++e) s = lr(o[e], c, r);
 	return s;
 }
-function Xn(e, t) {
+function Yn(e, t) {
 	let { route: n, pathname: r, params: i } = e;
 	return {
 		id: n.id,
@@ -2260,11 +2270,11 @@ function Xn(e, t) {
 		handle: n.handle
 	};
 }
-function Zn(e) {
-	let t = Qn(e);
-	return er(t), t;
+function Xn(e) {
+	let t = Zn(e);
+	return $n(t), t;
 }
-function Qn(e, t = [], n = [], r = "", i = !1) {
+function Zn(e, t = [], n = [], r = "", i = !1) {
 	let a = (e, a, o = i, s) => {
 		let c = {
 			relativePath: s === void 0 ? e.path || "" : s,
@@ -2274,68 +2284,68 @@ function Qn(e, t = [], n = [], r = "", i = !1) {
 		};
 		if (c.relativePath.startsWith("/")) {
 			if (!c.relativePath.startsWith(r) && o) return;
-			W(c.relativePath.startsWith(r), `Absolute route path "${c.relativePath}" nested under path "${r}" is not valid. An absolute child route path must start with the combined path of all its parent routes.`), c.relativePath = c.relativePath.slice(r.length);
+			G(c.relativePath.startsWith(r), `Absolute route path "${c.relativePath}" nested under path "${r}" is not valid. An absolute child route path must start with the combined path of all its parent routes.`), c.relativePath = c.relativePath.slice(r.length);
 		}
-		let l = Cr([r, c.relativePath]), u = n.concat(c);
-		e.children && e.children.length > 0 && (W(e.index !== !0, `Index routes must not have child routes. Please remove all child routes from route path "${l}".`), Qn(e.children, t, u, l, o)), !(e.path == null && !e.index) && t.push({
+		let l = Sr([r, c.relativePath]), u = n.concat(c);
+		e.children && e.children.length > 0 && (G(e.index !== !0, `Index routes must not have child routes. Please remove all child routes from route path "${l}".`), Zn(e.children, t, u, l, o)), !(e.path == null && !e.index) && t.push({
 			path: l,
-			score: cr(l, e.index),
+			score: sr(l, e.index),
 			routesMeta: u
 		});
 	};
 	return e.forEach((e, t) => {
 		if (e.path === "" || !e.path?.includes("?")) a(e, t);
-		else for (let n of $n(e.path)) a(e, t, !0, n);
+		else for (let n of Qn(e.path)) a(e, t, !0, n);
 	}), t;
 }
-function $n(e) {
+function Qn(e) {
 	let t = e.split("/");
 	if (t.length === 0) return [];
 	let [n, ...r] = t, i = n.endsWith("?"), a = n.replace(/\?$/, "");
 	if (r.length === 0) return i ? [a, ""] : [a];
-	let o = $n(r.join("/")), s = [];
+	let o = Qn(r.join("/")), s = [];
 	return s.push(...o.map((e) => e === "" ? a : [a, e].join("/"))), i && s.push(...o), s.map((t) => e.startsWith("/") && t === "" ? "/" : t);
 }
-function er(e) {
-	e.sort((e, t) => e.score === t.score ? lr(e.routesMeta.map((e) => e.childrenIndex), t.routesMeta.map((e) => e.childrenIndex)) : t.score - e.score);
+function $n(e) {
+	e.sort((e, t) => e.score === t.score ? cr(e.routesMeta.map((e) => e.childrenIndex), t.routesMeta.map((e) => e.childrenIndex)) : t.score - e.score);
 }
-var tr = /^:[\w-]+$/, nr = 3, rr = 2, ir = 1, ar = 10, or = -2, sr = (e) => e === "*";
-function cr(e, t) {
+var er = /^:[\w-]+$/, tr = 3, nr = 2, rr = 1, ir = 10, ar = -2, or = (e) => e === "*";
+function sr(e, t) {
 	let n = e.split("/"), r = n.length;
-	return n.some(sr) && (r += or), t && (r += rr), n.filter((e) => !sr(e)).reduce((e, t) => e + (tr.test(t) ? nr : t === "" ? ir : ar), r);
+	return n.some(or) && (r += ar), t && (r += nr), n.filter((e) => !or(e)).reduce((e, t) => e + (er.test(t) ? tr : t === "" ? rr : ir), r);
 }
-function lr(e, t) {
+function cr(e, t) {
 	return e.length === t.length && e.slice(0, -1).every((e, n) => e === t[n]) ? e[e.length - 1] - t[t.length - 1] : 0;
 }
-function ur(e, t, n = !1) {
+function lr(e, t, n = !1) {
 	let { routesMeta: r } = e, i = {}, a = "/", o = [];
 	for (let e = 0; e < r.length; ++e) {
-		let s = r[e], c = e === r.length - 1, l = a === "/" ? t : t.slice(a.length) || "/", u = dr({
+		let s = r[e], c = e === r.length - 1, l = a === "/" ? t : t.slice(a.length) || "/", u = ur({
 			path: s.relativePath,
 			caseSensitive: s.caseSensitive,
 			end: c
 		}, l), d = s.route;
-		if (!u && c && n && !r[r.length - 1].route.index && (u = dr({
+		if (!u && c && n && !r[r.length - 1].route.index && (u = ur({
 			path: s.relativePath,
 			caseSensitive: s.caseSensitive,
 			end: !1
 		}, l)), !u) return null;
 		Object.assign(i, u.params), o.push({
 			params: i,
-			pathname: Cr([a, u.pathname]),
-			pathnameBase: Tr(Cr([a, u.pathnameBase])),
+			pathname: Sr([a, u.pathname]),
+			pathnameBase: wr(Sr([a, u.pathnameBase])),
 			route: d
-		}), u.pathnameBase !== "/" && (a = Cr([a, u.pathnameBase]));
+		}), u.pathnameBase !== "/" && (a = Sr([a, u.pathnameBase]));
 	}
 	return o;
 }
-function dr(e, t) {
+function ur(e, t) {
 	typeof e == "string" && (e = {
 		path: e,
 		caseSensitive: !1,
 		end: !0
 	});
-	let [n, r] = fr(e.path, e.caseSensitive, e.end), i = t.match(n);
+	let [n, r] = dr(e.path, e.caseSensitive, e.end), i = t.match(n);
 	if (!i) return null;
 	let a = i[0], o = a.replace(/(.)\/+$/, "$1"), s = i.slice(1);
 	return {
@@ -2352,8 +2362,8 @@ function dr(e, t) {
 		pattern: e
 	};
 }
-function fr(e, t = !1, n = !0) {
-	G(e === "*" || !e.endsWith("*") || e.endsWith("/*"), `Route path "${e}" will be treated as if it were "${e.replace(/\*$/, "/*")}" because the \`*\` character must always follow a \`/\` in the pattern. To get rid of this warning, please change the route path to "${e.replace(/\*$/, "/*")}".`);
+function dr(e, t = !1, n = !0) {
+	K(e === "*" || !e.endsWith("*") || e.endsWith("/*"), `Route path "${e}" will be treated as if it were "${e.replace(/\*$/, "/*")}" because the \`*\` character must always follow a \`/\` in the pattern. To get rid of this warning, please change the route path to "${e.replace(/\*$/, "/*")}".`);
 	let r = [], i = "^" + e.replace(/\/*\*?$/, "").replace(/^\/*/, "/").replace(/[\\.*+^${}|()[\]]/g, "\\$&").replace(/\/:([\w-]+)(\?)?/g, (e, t, n, i, a) => {
 		if (r.push({
 			paramName: t,
@@ -2366,47 +2376,47 @@ function fr(e, t = !1, n = !0) {
 	}).replace(/\/([\w-]+)\?(\/|$)/g, "(/$1)?$2");
 	return e.endsWith("*") ? (r.push({ paramName: "*" }), i += e === "*" || e === "/*" ? "(.*)$" : "(?:\\/(.+)|\\/*)$") : n ? i += "\\/*$" : e !== "" && e !== "/" && (i += "(?:(?=\\/|$))"), [new RegExp(i, t ? void 0 : "i"), r];
 }
-function pr(e) {
+function fr(e) {
 	try {
 		return e.split("/").map((e) => decodeURIComponent(e).replace(/\//g, "%2F")).join("/");
 	} catch (t) {
-		return G(!1, `The URL path "${e}" could not be decoded because it is a malformed URL segment. This is probably due to a bad percent encoding (${t}).`), e;
+		return K(!1, `The URL path "${e}" could not be decoded because it is a malformed URL segment. This is probably due to a bad percent encoding (${t}).`), e;
 	}
 }
-function mr(e, t) {
+function pr(e, t) {
 	if (t === "/") return e;
 	if (!e.toLowerCase().startsWith(t.toLowerCase())) return null;
 	let n = t.endsWith("/") ? t.length - 1 : t.length, r = e.charAt(n);
 	return r && r !== "/" ? null : e.slice(n) || "/";
 }
-var hr = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
-function gr(e, t = "/") {
-	let { pathname: n, search: r = "", hash: i = "" } = typeof e == "string" ? qn(e) : e, a;
-	return n ? (n = Sr(n), a = n.startsWith("/") ? _r(n.substring(1), "/") : _r(n, t)) : a = t, {
+var mr = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+function hr(e, t = "/") {
+	let { pathname: n, search: r = "", hash: i = "" } = typeof e == "string" ? Kn(e) : e, a;
+	return n ? (n = xr(n), a = n.startsWith("/") ? gr(n.substring(1), "/") : gr(n, t)) : a = t, {
 		pathname: a,
-		search: Er(r),
-		hash: Dr(i)
+		search: Tr(r),
+		hash: Er(i)
 	};
 }
-function _r(e, t) {
-	let n = wr(t).split("/");
+function gr(e, t) {
+	let n = Cr(t).split("/");
 	return e.split("/").forEach((e) => {
 		e === ".." ? n.length > 1 && n.pop() : e !== "." && n.push(e);
 	}), n.length > 1 ? n.join("/") : "/";
 }
-function vr(e, t, n, r) {
+function _r(e, t, n, r) {
 	return `Cannot include a '${e}' character in a manually specified \`to.${t}\` field [${JSON.stringify(r)}].  Please separate it out to the \`to.${n}\` field. Alternatively you may provide the full path as a string in <Link to="..."> and the router will parse it for you.`;
 }
-function yr(e) {
+function vr(e) {
 	return e.filter((e, t) => t === 0 || e.route.path && e.route.path.length > 0);
 }
-function br(e) {
-	let t = yr(e);
+function yr(e) {
+	let t = vr(e);
 	return t.map((e, n) => n === t.length - 1 ? e.pathname : e.pathnameBase);
 }
-function xr(e, t, n, r = !1) {
+function br(e, t, n, r = !1) {
 	let i;
-	typeof e == "string" ? i = qn(e) : (i = { ...e }, W(!i.pathname || !i.pathname.includes("?"), vr("?", "pathname", "search", i)), W(!i.pathname || !i.pathname.includes("#"), vr("#", "pathname", "hash", i)), W(!i.search || !i.search.includes("#"), vr("#", "search", "hash", i)));
+	typeof e == "string" ? i = Kn(e) : (i = { ...e }, G(!i.pathname || !i.pathname.includes("?"), _r("?", "pathname", "search", i)), G(!i.pathname || !i.pathname.includes("#"), _r("#", "pathname", "hash", i)), G(!i.search || !i.search.includes("#"), _r("#", "search", "hash", i)));
 	let a = e === "" || i.pathname === "", o = a ? "/" : i.pathname, s;
 	if (o == null) s = n;
 	else {
@@ -2418,34 +2428,34 @@ function xr(e, t, n, r = !1) {
 		}
 		s = e >= 0 ? t[e] : "/";
 	}
-	let c = gr(i, s), l = o && o !== "/" && o.endsWith("/"), u = (a || o === ".") && n.endsWith("/");
+	let c = hr(i, s), l = o && o !== "/" && o.endsWith("/"), u = (a || o === ".") && n.endsWith("/");
 	return !c.pathname.endsWith("/") && (l || u) && (c.pathname += "/"), c;
 }
-var Sr = (e) => e.replace(/\/\/+/g, "/"), Cr = (e) => Sr(e.join("/")), wr = (e) => e.replace(/\/+$/, ""), Tr = (e) => wr(e).replace(/^\/*/, "/"), Er = (e) => !e || e === "?" ? "" : e.startsWith("?") ? e : "?" + e, Dr = (e) => !e || e === "#" ? "" : e.startsWith("#") ? e : "#" + e, Or = class {
+var xr = (e) => e.replace(/\/\/+/g, "/"), Sr = (e) => xr(e.join("/")), Cr = (e) => e.replace(/\/+$/, ""), wr = (e) => Cr(e).replace(/^\/*/, "/"), Tr = (e) => !e || e === "?" ? "" : e.startsWith("?") ? e : "?" + e, Er = (e) => !e || e === "#" ? "" : e.startsWith("#") ? e : "#" + e, Dr = class {
 	constructor(e, t, n, r = !1) {
 		this.status = e, this.statusText = t || "", this.internal = r, n instanceof Error ? (this.data = n.toString(), this.error = n) : this.data = n;
 	}
 };
-function kr(e) {
+function Or(e) {
 	return e != null && typeof e.status == "number" && typeof e.statusText == "string" && typeof e.internal == "boolean" && "data" in e;
 }
-function Ar(e) {
-	return Cr(e.map((e) => e.route.path).filter(Boolean)) || "/";
+function kr(e) {
+	return Sr(e.map((e) => e.route.path).filter(Boolean)) || "/";
 }
-var jr = typeof window < "u" && window.document !== void 0 && window.document.createElement !== void 0;
-function Mr(e, t) {
+var Ar = typeof window < "u" && window.document !== void 0 && window.document.createElement !== void 0;
+function jr(e, t) {
 	let n = e;
-	if (typeof n != "string" || !hr.test(n)) return {
+	if (typeof n != "string" || !mr.test(n)) return {
 		absoluteURL: void 0,
 		isExternal: !1,
 		to: n
 	};
 	let r = n, i = !1;
-	if (jr) try {
-		let e = new URL(window.location.href), r = n.startsWith("//") ? new URL(e.protocol + n) : new URL(n), a = mr(r.pathname, t);
+	if (Ar) try {
+		let e = new URL(window.location.href), r = n.startsWith("//") ? new URL(e.protocol + n) : new URL(n), a = pr(r.pathname, t);
 		r.origin === e.origin && a != null ? n = a + r.search + r.hash : i = !0;
 	} catch {
-		G(!1, `<Link to="${n}"> contains an invalid URL which will probably break when clicked - please update to a valid URL path.`);
+		K(!1, `<Link to="${n}"> contains an invalid URL which will probably break when clicked - please update to a valid URL path.`);
 	}
 	return {
 		absoluteURL: r,
@@ -2454,40 +2464,40 @@ function Mr(e, t) {
 	};
 }
 Object.getOwnPropertyNames(Object.prototype).sort().join("\0");
-var Nr = [
+var Mr = [
 	"POST",
 	"PUT",
 	"PATCH",
 	"DELETE"
 ];
+new Set(Mr);
+var Nr = ["GET", ...Mr];
 new Set(Nr);
-var Pr = ["GET", ...Nr];
-new Set(Pr);
-var Fr = U.createContext(null);
-Fr.displayName = "DataRouter";
-var Ir = U.createContext(null);
-Ir.displayName = "DataRouterState";
-var Lr = U.createContext(!1);
-function Rr() {
-	return U.useContext(Lr);
+var Pr = W.createContext(null);
+Pr.displayName = "DataRouter";
+var Fr = W.createContext(null);
+Fr.displayName = "DataRouterState";
+var Ir = W.createContext(!1);
+function Lr() {
+	return W.useContext(Ir);
 }
-var zr = U.createContext({ isTransitioning: !1 });
-zr.displayName = "ViewTransition";
-var Br = U.createContext(/* @__PURE__ */ new Map());
-Br.displayName = "Fetchers";
-var Vr = U.createContext(null);
-Vr.displayName = "Await";
-var K = U.createContext(null);
-K.displayName = "Navigation";
-var Hr = U.createContext(null);
-Hr.displayName = "Location";
-var q = U.createContext({
+var Rr = W.createContext({ isTransitioning: !1 });
+Rr.displayName = "ViewTransition";
+var zr = W.createContext(/* @__PURE__ */ new Map());
+zr.displayName = "Fetchers";
+var Br = W.createContext(null);
+Br.displayName = "Await";
+var q = W.createContext(null);
+q.displayName = "Navigation";
+var Vr = W.createContext(null);
+Vr.displayName = "Location";
+var Hr = W.createContext({
 	outlet: null,
 	matches: [],
 	isDataRoute: !1
 });
-q.displayName = "Route";
-var Ur = U.createContext(null);
+Hr.displayName = "Route";
+var Ur = W.createContext(null);
 Ur.displayName = "RouteError";
 var Wr = "REACT_ROUTER_ERROR", Gr = "REDIRECT", Kr = "ROUTE_ERROR_RESPONSE";
 function qr(e) {
@@ -2499,45 +2509,45 @@ function qr(e) {
 function Jr(e) {
 	if (e.startsWith(`${Wr}:${Kr}:{`)) try {
 		let t = JSON.parse(e.slice(40));
-		if (typeof t == "object" && t && typeof t.status == "number" && typeof t.statusText == "string") return new Or(t.status, t.statusText, t.data);
+		if (typeof t == "object" && t && typeof t.status == "number" && typeof t.statusText == "string") return new Dr(t.status, t.statusText, t.data);
 	} catch {}
 }
 function Yr(e, { relative: t } = {}) {
-	W(Xr(), "useHref() may be used only in the context of a <Router> component.");
-	let { basename: n, navigator: r } = U.useContext(K), { hash: i, pathname: a, search: o } = ni(e, { relative: t }), s = a;
-	return n !== "/" && (s = a === "/" ? n : Cr([n, a])), r.createHref({
+	G(Xr(), "useHref() may be used only in the context of a <Router> component.");
+	let { basename: n, navigator: r } = W.useContext(q), { hash: i, pathname: a, search: o } = ni(e, { relative: t }), s = a;
+	return n !== "/" && (s = a === "/" ? n : Sr([n, a])), r.createHref({
 		pathname: s,
 		search: o,
 		hash: i
 	});
 }
 function Xr() {
-	return U.useContext(Hr) != null;
+	return W.useContext(Vr) != null;
 }
 function J() {
-	return W(Xr(), "useLocation() may be used only in the context of a <Router> component."), U.useContext(Hr).location;
+	return G(Xr(), "useLocation() may be used only in the context of a <Router> component."), W.useContext(Vr).location;
 }
 var Zr = "You should call navigate() in a React.useEffect(), not when your component is first rendered.";
 function Qr(e) {
-	U.useContext(K).static || U.useLayoutEffect(e);
+	W.useContext(q).static || W.useLayoutEffect(e);
 }
 function $r() {
-	let { isDataRoute: e } = U.useContext(q);
+	let { isDataRoute: e } = W.useContext(Hr);
 	return e ? xi() : ei();
 }
 function ei() {
-	W(Xr(), "useNavigate() may be used only in the context of a <Router> component.");
-	let e = U.useContext(Fr), { basename: t, navigator: n } = U.useContext(K), { matches: r } = U.useContext(q), { pathname: i } = J(), a = JSON.stringify(br(r)), o = U.useRef(!1);
+	G(Xr(), "useNavigate() may be used only in the context of a <Router> component.");
+	let e = W.useContext(Pr), { basename: t, navigator: n } = W.useContext(q), { matches: r } = W.useContext(Hr), { pathname: i } = J(), a = JSON.stringify(yr(r)), o = W.useRef(!1);
 	return Qr(() => {
 		o.current = !0;
-	}), U.useCallback((r, s = {}) => {
-		if (G(o.current, Zr), !o.current) return;
+	}), W.useCallback((r, s = {}) => {
+		if (K(o.current, Zr), !o.current) return;
 		if (typeof r == "number") {
 			n.go(r);
 			return;
 		}
-		let c = xr(r, JSON.parse(a), i, s.relative === "path");
-		e == null && t !== "/" && (c.pathname = c.pathname === "/" ? t : Cr([t, c.pathname])), (s.replace ? n.replace : n.push)(c, s.state, s);
+		let c = br(r, JSON.parse(a), i, s.relative === "path");
+		e == null && t !== "/" && (c.pathname = c.pathname === "/" ? t : Sr([t, c.pathname])), (s.replace ? n.replace : n.push)(c, s.state, s);
 	}, [
 		t,
 		n,
@@ -2546,14 +2556,14 @@ function ei() {
 		e
 	]);
 }
-U.createContext(null);
+W.createContext(null);
 function ti() {
-	let { matches: e } = U.useContext(q);
+	let { matches: e } = W.useContext(Hr);
 	return e[e.length - 1]?.params ?? {};
 }
 function ni(e, { relative: t } = {}) {
-	let { matches: n } = U.useContext(q), { pathname: r } = J(), i = JSON.stringify(br(n));
-	return U.useMemo(() => xr(e, JSON.parse(i), r, t === "path"), [
+	let { matches: n } = W.useContext(Hr), { pathname: r } = J(), i = JSON.stringify(yr(n));
+	return W.useMemo(() => br(e, JSON.parse(i), r, t === "path"), [
 		e,
 		i,
 		r,
@@ -2564,8 +2574,8 @@ function ri(e, t) {
 	return ii(e, t);
 }
 function ii(e, t, n) {
-	W(Xr(), "useRoutes() may be used only in the context of a <Router> component.");
-	let { navigator: r } = U.useContext(K), { matches: i } = U.useContext(q), a = i[i.length - 1], o = a ? a.params : {}, s = a ? a.pathname : "/", c = a ? a.pathnameBase : "/", l = a && a.route;
+	G(Xr(), "useRoutes() may be used only in the context of a <Router> component.");
+	let { navigator: r } = W.useContext(q), { matches: i } = W.useContext(Hr), a = i[i.length - 1], o = a ? a.params : {}, s = a ? a.pathname : "/", c = a ? a.pathnameBase : "/", l = a && a.route;
 	{
 		let e = l && l.path || "";
 		Ci(s, !l || e.endsWith("*") || e.endsWith("*?"), `You rendered descendant <Routes> (or called \`useRoutes()\`) at "${s}" (under <Route path="${e}">) but the parent route path has no trailing "*". This means if you navigate deeper, the parent won't match anymore and therefore the child routes will never render.
@@ -2574,22 +2584,22 @@ Please change the parent <Route path="${e}"> to <Route path="${e === "/" ? "*" :
 	}
 	let u = J(), d;
 	if (t) {
-		let e = typeof t == "string" ? qn(t) : t;
-		W(c === "/" || e.pathname?.startsWith(c), `When overriding the location using \`<Routes location>\` or \`useRoutes(routes, location)\`, the location pathname must begin with the portion of the URL pathname that was matched by all parent routes. The current pathname base is "${c}" but pathname "${e.pathname}" was given in the \`location\` prop.`), d = e;
+		let e = typeof t == "string" ? Kn(t) : t;
+		G(c === "/" || e.pathname?.startsWith(c), `When overriding the location using \`<Routes location>\` or \`useRoutes(routes, location)\`, the location pathname must begin with the portion of the URL pathname that was matched by all parent routes. The current pathname base is "${c}" but pathname "${e.pathname}" was given in the \`location\` prop.`), d = e;
 	} else d = u;
 	let f = d.pathname || "/", p = f;
 	if (c !== "/") {
 		let e = c.replace(/^\//, "").split("/");
 		p = "/" + f.replace(/^\//, "").split("/").slice(e.length).join("/");
 	}
-	let m = n && n.state.matches.length ? n.state.matches.map((e) => Object.assign(e, { route: n.manifest[e.route.id] || e.route })) : Jn(e, { pathname: p });
-	G(l || m != null, `No routes matched location "${d.pathname}${d.search}${d.hash}" `), G(m == null || m[m.length - 1].route.element !== void 0 || m[m.length - 1].route.Component !== void 0 || m[m.length - 1].route.lazy !== void 0, `Matched leaf route at location "${d.pathname}${d.search}${d.hash}" does not have an element or Component. This means it will render an <Outlet /> with a null value by default resulting in an "empty" page.`);
+	let m = n && n.state.matches.length ? n.state.matches.map((e) => Object.assign(e, { route: n.manifest[e.route.id] || e.route })) : qn(e, { pathname: p });
+	K(l || m != null, `No routes matched location "${d.pathname}${d.search}${d.hash}" `), K(m == null || m[m.length - 1].route.element !== void 0 || m[m.length - 1].route.Component !== void 0 || m[m.length - 1].route.lazy !== void 0, `Matched leaf route at location "${d.pathname}${d.search}${d.hash}" does not have an element or Component. This means it will render an <Outlet /> with a null value by default resulting in an "empty" page.`);
 	let h = di(m && m.map((e) => Object.assign({}, e, {
 		params: Object.assign({}, o, e.params),
-		pathname: Cr([c, r.encodeLocation ? r.encodeLocation(e.pathname.replace(/%/g, "%25").replace(/\?/g, "%3F").replace(/#/g, "%23")).pathname : e.pathname]),
-		pathnameBase: e.pathnameBase === "/" ? c : Cr([c, r.encodeLocation ? r.encodeLocation(e.pathnameBase.replace(/%/g, "%25").replace(/\?/g, "%3F").replace(/#/g, "%23")).pathname : e.pathnameBase])
+		pathname: Sr([c, r.encodeLocation ? r.encodeLocation(e.pathname.replace(/%/g, "%25").replace(/\?/g, "%3F").replace(/#/g, "%23")).pathname : e.pathname]),
+		pathnameBase: e.pathnameBase === "/" ? c : Sr([c, r.encodeLocation ? r.encodeLocation(e.pathnameBase.replace(/%/g, "%25").replace(/\?/g, "%3F").replace(/#/g, "%23")).pathname : e.pathnameBase])
 	})), i, n);
-	return t && h ? /* @__PURE__ */ U.createElement(Hr.Provider, { value: {
+	return t && h ? /* @__PURE__ */ W.createElement(Vr.Provider, { value: {
 		location: {
 			pathname: "/",
 			search: "",
@@ -2603,16 +2613,16 @@ Please change the parent <Route path="${e}"> to <Route path="${e === "/" ? "*" :
 	} }, h) : h;
 }
 function ai() {
-	let e = bi(), t = kr(e) ? `${e.status} ${e.statusText}` : e instanceof Error ? e.message : JSON.stringify(e), n = e instanceof Error ? e.stack : null, r = "rgba(200,200,200, 0.5)", i = {
+	let e = bi(), t = Or(e) ? `${e.status} ${e.statusText}` : e instanceof Error ? e.message : JSON.stringify(e), n = e instanceof Error ? e.stack : null, r = "rgba(200,200,200, 0.5)", i = {
 		padding: "0.5rem",
 		backgroundColor: r
 	}, a = {
 		padding: "2px 4px",
 		backgroundColor: r
 	}, o = null;
-	return console.error("Error handled by React Router default ErrorBoundary:", e), o = /* @__PURE__ */ U.createElement(U.Fragment, null, /* @__PURE__ */ U.createElement("p", null, "💿 Hey developer 👋"), /* @__PURE__ */ U.createElement("p", null, "You can provide a way better UX than this when your app throws errors by providing your own ", /* @__PURE__ */ U.createElement("code", { style: a }, "ErrorBoundary"), " or", " ", /* @__PURE__ */ U.createElement("code", { style: a }, "errorElement"), " prop on your route.")), /* @__PURE__ */ U.createElement(U.Fragment, null, /* @__PURE__ */ U.createElement("h2", null, "Unexpected Application Error!"), /* @__PURE__ */ U.createElement("h3", { style: { fontStyle: "italic" } }, t), n ? /* @__PURE__ */ U.createElement("pre", { style: i }, n) : null, o);
+	return console.error("Error handled by React Router default ErrorBoundary:", e), o = /* @__PURE__ */ W.createElement(W.Fragment, null, /* @__PURE__ */ W.createElement("p", null, "💿 Hey developer 👋"), /* @__PURE__ */ W.createElement("p", null, "You can provide a way better UX than this when your app throws errors by providing your own ", /* @__PURE__ */ W.createElement("code", { style: a }, "ErrorBoundary"), " or", " ", /* @__PURE__ */ W.createElement("code", { style: a }, "errorElement"), " prop on your route.")), /* @__PURE__ */ W.createElement(W.Fragment, null, /* @__PURE__ */ W.createElement("h2", null, "Unexpected Application Error!"), /* @__PURE__ */ W.createElement("h3", { style: { fontStyle: "italic" } }, t), n ? /* @__PURE__ */ W.createElement("pre", { style: i }, n) : null, o);
 }
-var oi = /* @__PURE__ */ U.createElement(ai, null), si = class extends U.Component {
+var oi = /* @__PURE__ */ W.createElement(ai, null), si = class extends W.Component {
 	constructor(e) {
 		super(e), this.state = {
 			location: e.location,
@@ -2643,29 +2653,29 @@ var oi = /* @__PURE__ */ U.createElement(ai, null), si = class extends U.Compone
 			let t = Jr(e.digest);
 			t && (e = t);
 		}
-		let t = e === void 0 ? this.props.children : /* @__PURE__ */ U.createElement(q.Provider, { value: this.props.routeContext }, /* @__PURE__ */ U.createElement(Ur.Provider, {
+		let t = e === void 0 ? this.props.children : /* @__PURE__ */ W.createElement(Hr.Provider, { value: this.props.routeContext }, /* @__PURE__ */ W.createElement(Ur.Provider, {
 			value: e,
 			children: this.props.component
 		}));
-		return this.context ? /* @__PURE__ */ U.createElement(li, { error: e }, t) : t;
+		return this.context ? /* @__PURE__ */ W.createElement(li, { error: e }, t) : t;
 	}
 };
-si.contextType = Lr;
+si.contextType = Ir;
 var ci = /* @__PURE__ */ new WeakMap();
 function li({ children: e, error: t }) {
-	let { basename: n } = U.useContext(K);
+	let { basename: n } = W.useContext(q);
 	if (typeof t == "object" && t && "digest" in t && typeof t.digest == "string") {
 		let e = qr(t.digest);
 		if (e) {
 			let r = ci.get(t);
 			if (r) throw r;
-			let i = Mr(e.location, n);
-			if (jr && !ci.get(t)) if (i.isExternal || e.reloadDocument) window.location.href = i.absoluteURL || i.to;
+			let i = jr(e.location, n);
+			if (Ar && !ci.get(t)) if (i.isExternal || e.reloadDocument) window.location.href = i.absoluteURL || i.to;
 			else {
 				let n = Promise.resolve().then(() => window.__reactRouterDataRouter.navigate(i.to, { replace: e.replace }));
 				throw ci.set(t, n), n;
 			}
-			return /* @__PURE__ */ U.createElement("meta", {
+			return /* @__PURE__ */ W.createElement("meta", {
 				httpEquiv: "refresh",
 				content: `0;url=${i.absoluteURL || i.to}`
 			});
@@ -2674,8 +2684,8 @@ function li({ children: e, error: t }) {
 	return e;
 }
 function ui({ routeContext: e, match: t, children: n }) {
-	let r = U.useContext(Fr);
-	return r && r.static && r.staticContext && (t.route.errorElement || t.route.ErrorBoundary) && (r.staticContext._deepestRenderedBoundaryId = t.route.id), /* @__PURE__ */ U.createElement(q.Provider, { value: e }, n);
+	let r = W.useContext(Pr);
+	return r && r.static && r.staticContext && (t.route.errorElement || t.route.ErrorBoundary) && (r.staticContext._deepestRenderedBoundaryId = t.route.id), /* @__PURE__ */ W.createElement(Hr.Provider, { value: e }, n);
 }
 function di(e, t = [], n) {
 	let r = n?.state;
@@ -2688,7 +2698,7 @@ function di(e, t = [], n) {
 	let i = e, a = r?.errors;
 	if (a != null) {
 		let e = i.findIndex((e) => e.route.id && a?.[e.route.id] !== void 0);
-		W(e >= 0, `Could not find a matching route for errors on route IDs: ${Object.keys(a).join(",")}`), i = i.slice(0, Math.min(i.length, e + 1));
+		G(e >= 0, `Could not find a matching route for errors on route IDs: ${Object.keys(a).join(",")}`), i = i.slice(0, Math.min(i.length, e + 1));
 	}
 	let o = !1, s = -1;
 	if (n && r) {
@@ -2708,7 +2718,7 @@ function di(e, t = [], n) {
 		c(e, {
 			location: r.location,
 			params: r.matches?.[0]?.params ?? {},
-			pattern: Ar(r.matches),
+			pattern: kr(r.matches),
 			errorInfo: t
 		});
 	} : void 0;
@@ -2717,7 +2727,7 @@ function di(e, t = [], n) {
 		r && (u = a && n.route.id ? a[n.route.id] : void 0, f = n.route.errorElement || oi, o && (s < 0 && c === 0 ? (Ci("route-fallback", !1, "No `HydrateFallback` element provided to render during initial hydration"), d = !0, p = null) : s === c && (d = !0, p = n.route.hydrateFallbackElement || null)));
 		let m = t.concat(i.slice(0, c + 1)), h = () => {
 			let t;
-			return t = u ? f : d ? p : n.route.Component ? /* @__PURE__ */ U.createElement(n.route.Component, null) : n.route.element ? n.route.element : e, /* @__PURE__ */ U.createElement(ui, {
+			return t = u ? f : d ? p : n.route.Component ? /* @__PURE__ */ W.createElement(n.route.Component, null) : n.route.element ? n.route.element : e, /* @__PURE__ */ W.createElement(ui, {
 				match: n,
 				routeContext: {
 					outlet: e,
@@ -2727,7 +2737,7 @@ function di(e, t = [], n) {
 				children: t
 			});
 		};
-		return r && (n.route.ErrorBoundary || n.route.errorElement || c === 0) ? /* @__PURE__ */ U.createElement(si, {
+		return r && (n.route.ErrorBoundary || n.route.errorElement || c === 0) ? /* @__PURE__ */ W.createElement(si, {
 			location: r.location,
 			revalidation: r.revalidation,
 			component: f,
@@ -2746,45 +2756,45 @@ function fi(e) {
 	return `${e} must be used within a data router.  See https://reactrouter.com/en/main/routers/picking-a-router.`;
 }
 function pi(e) {
-	let t = U.useContext(Fr);
-	return W(t, fi(e)), t;
+	let t = W.useContext(Pr);
+	return G(t, fi(e)), t;
 }
 function mi(e) {
-	let t = U.useContext(Ir);
-	return W(t, fi(e)), t;
+	let t = W.useContext(Fr);
+	return G(t, fi(e)), t;
 }
 function hi(e) {
-	let t = U.useContext(q);
-	return W(t, fi(e)), t;
+	let t = W.useContext(Hr);
+	return G(t, fi(e)), t;
 }
 function gi(e) {
 	let t = hi(e), n = t.matches[t.matches.length - 1];
-	return W(n.route.id, `${e} can only be used on routes that contain a unique "id"`), n.route.id;
+	return G(n.route.id, `${e} can only be used on routes that contain a unique "id"`), n.route.id;
 }
 function _i() {
 	return gi("useRouteId");
 }
 function vi() {
 	let e = mi("useNavigation");
-	return U.useMemo(() => {
+	return W.useMemo(() => {
 		let { matches: t, historyAction: n, ...r } = e.navigation;
 		return r;
 	}, [e.navigation]);
 }
 function yi() {
 	let { matches: e, loaderData: t } = mi("useMatches");
-	return U.useMemo(() => e.map((e) => Xn(e, t)), [e, t]);
+	return W.useMemo(() => e.map((e) => Yn(e, t)), [e, t]);
 }
 function bi() {
-	let e = U.useContext(Ur), t = mi("useRouteError"), n = gi("useRouteError");
+	let e = W.useContext(Ur), t = mi("useRouteError"), n = gi("useRouteError");
 	return e === void 0 ? t.errors?.[n] : e;
 }
 function xi() {
-	let { router: e } = pi("useNavigate"), t = gi("useNavigate"), n = U.useRef(!1);
+	let { router: e } = pi("useNavigate"), t = gi("useNavigate"), n = W.useRef(!1);
 	return Qr(() => {
 		n.current = !0;
-	}), U.useCallback(async (r, i = {}) => {
-		G(n.current, Zr), n.current && (typeof r == "number" ? await e.navigate(r) : await e.navigate(r, {
+	}), W.useCallback(async (r, i = {}) => {
+		K(n.current, Zr), n.current && (typeof r == "number" ? await e.navigate(r) : await e.navigate(r, {
 			fromRouteId: t,
 			...i
 		}));
@@ -2792,9 +2802,9 @@ function xi() {
 }
 var Si = {};
 function Ci(e, t, n) {
-	!t && !Si[e] && (Si[e] = !0, G(!1, n));
+	!t && !Si[e] && (Si[e] = !0, K(!1, n));
 }
-U.memo(wi);
+W.memo(wi);
 function wi({ routes: e, manifest: t, future: n, state: r, isStatic: i, onError: a }) {
 	return ii(e, void 0, {
 		manifest: t,
@@ -2805,19 +2815,19 @@ function wi({ routes: e, manifest: t, future: n, state: r, isStatic: i, onError:
 	});
 }
 function Ti({ basename: e, children: t, initialEntries: n, initialIndex: r, useTransitions: i }) {
-	let a = U.useRef();
-	a.current ??= Un({
+	let a = W.useRef();
+	a.current ??= Hn({
 		initialEntries: n,
 		initialIndex: r,
 		v5Compat: !0
 	});
-	let o = a.current, [s, c] = U.useState({
+	let o = a.current, [s, c] = W.useState({
 		action: o.action,
 		location: o.location
-	}), l = U.useCallback((e) => {
-		i === !1 ? c(e) : U.startTransition(() => c(e));
+	}), l = W.useCallback((e) => {
+		i === !1 ? c(e) : W.startTransition(() => c(e));
 	}, [i]);
-	return U.useLayoutEffect(() => o.listen(l), [o, l]), /* @__PURE__ */ U.createElement(Oi, {
+	return W.useLayoutEffect(() => o.listen(l), [o, l]), /* @__PURE__ */ W.createElement(Oi, {
 		basename: e,
 		children: t,
 		location: s.location,
@@ -2827,11 +2837,11 @@ function Ti({ basename: e, children: t, initialEntries: n, initialIndex: r, useT
 	});
 }
 function Ei({ to: e, replace: t, state: n, relative: r }) {
-	W(Xr(), "<Navigate> may be used only in the context of a <Router> component.");
-	let { static: i } = U.useContext(K);
-	G(!i, "<Navigate> must not be used on the initial render in a <StaticRouter>. This is a no-op, but you should modify your code so the <Navigate> is only ever rendered in response to some user interaction or state change.");
-	let { matches: a } = U.useContext(q), { pathname: o } = J(), s = $r(), c = xr(e, br(a), o, r === "path"), l = JSON.stringify(c);
-	return U.useEffect(() => {
+	G(Xr(), "<Navigate> may be used only in the context of a <Router> component.");
+	let { static: i } = W.useContext(q);
+	K(!i, "<Navigate> must not be used on the initial render in a <StaticRouter>. This is a no-op, but you should modify your code so the <Navigate> is only ever rendered in response to some user interaction or state change.");
+	let { matches: a } = W.useContext(Hr), { pathname: o } = J(), s = $r(), c = br(e, yr(a), o, r === "path"), l = JSON.stringify(c);
+	return W.useEffect(() => {
 		s(JSON.parse(l), {
 			replace: t,
 			state: n,
@@ -2846,11 +2856,11 @@ function Ei({ to: e, replace: t, state: n, relative: r }) {
 	]), null;
 }
 function Di(e) {
-	W(!1, "A <Route> is only ever to be used as the child of <Routes> element, never rendered directly. Please wrap your <Route> in a <Routes>.");
+	G(!1, "A <Route> is only ever to be used as the child of <Routes> element, never rendered directly. Please wrap your <Route> in a <Routes>.");
 }
 function Oi({ basename: e = "/", children: t = null, location: n, navigationType: r = "POP", navigator: i, static: a = !1, useTransitions: o }) {
-	W(!Xr(), "You cannot render a <Router> inside another <Router>. You should never have more than one in your app.");
-	let s = e.replace(/^\/*/, "/"), c = U.useMemo(() => ({
+	G(!Xr(), "You cannot render a <Router> inside another <Router>. You should never have more than one in your app.");
+	let s = e.replace(/^\/*/, "/"), c = W.useMemo(() => ({
 		basename: s,
 		navigator: i,
 		static: a,
@@ -2862,9 +2872,9 @@ function Oi({ basename: e = "/", children: t = null, location: n, navigationType
 		a,
 		o
 	]);
-	typeof n == "string" && (n = qn(n));
-	let { pathname: l = "/", search: u = "", hash: d = "", state: f = null, key: p = "default", mask: m } = n, h = U.useMemo(() => {
-		let e = mr(l, s);
+	typeof n == "string" && (n = Kn(n));
+	let { pathname: l = "/", search: u = "", hash: d = "", state: f = null, key: p = "default", mask: m } = n, h = W.useMemo(() => {
+		let e = pr(l, s);
 		return e == null ? null : {
 			location: {
 				pathname: e,
@@ -2886,7 +2896,7 @@ function Oi({ basename: e = "/", children: t = null, location: n, navigationType
 		r,
 		m
 	]);
-	return G(h != null, `<Router basename="${s}"> is not able to match the URL "${l}${u}${d}" because it does not start with the basename, so the <Router> won't render anything.`), h == null ? null : /* @__PURE__ */ U.createElement(K.Provider, { value: c }, /* @__PURE__ */ U.createElement(Hr.Provider, {
+	return K(h != null, `<Router basename="${s}"> is not able to match the URL "${l}${u}${d}" because it does not start with the basename, so the <Router> won't render anything.`), h == null ? null : /* @__PURE__ */ W.createElement(q.Provider, { value: c }, /* @__PURE__ */ W.createElement(Vr.Provider, {
 		children: t,
 		value: h
 	}));
@@ -2894,17 +2904,17 @@ function Oi({ basename: e = "/", children: t = null, location: n, navigationType
 function ki({ children: e, location: t }) {
 	return ri(Ai(e), t);
 }
-U.Component;
+W.Component;
 function Ai(e, t = []) {
 	let n = [];
-	return U.Children.forEach(e, (e, r) => {
-		if (!U.isValidElement(e)) return;
+	return W.Children.forEach(e, (e, r) => {
+		if (!W.isValidElement(e)) return;
 		let i = [...t, r];
-		if (e.type === U.Fragment) {
+		if (e.type === W.Fragment) {
 			n.push.apply(n, Ai(e.props.children, i));
 			return;
 		}
-		W(e.type === Di, `[${typeof e.type == "string" ? e.type : e.type.name}] is not a <Route> component. All component children of <Routes> must be a <Route> or <React.Fragment>`), W(!e.props.index || !e.props.children, "An index route cannot have child routes.");
+		G(e.type === Di, `[${typeof e.type == "string" ? e.type : e.type.name}] is not a <Route> component. All component children of <Routes> must be a <Route> or <React.Fragment>`), G(!e.props.index || !e.props.children, "An index route cannot have child routes.");
 		let a = {
 			id: e.props.id || i.join("-"),
 			caseSensitive: e.props.caseSensitive,
@@ -2975,18 +2985,18 @@ var Ui = /* @__PURE__ */ new Set([
 	"text/plain"
 ]);
 function Wi(e) {
-	return e != null && !Ui.has(e) ? (G(!1, `"${e}" is not a valid \`encType\` for \`<Form>\`/\`<fetcher.Form>\` and will default to "${Mi}"`), null) : e;
+	return e != null && !Ui.has(e) ? (K(!1, `"${e}" is not a valid \`encType\` for \`<Form>\`/\`<fetcher.Form>\` and will default to "${Mi}"`), null) : e;
 }
 function Gi(e, t) {
 	let n, r, i, a, o;
 	if (Fi(e)) {
 		let o = e.getAttribute("action");
-		r = o ? mr(o, t) : null, n = e.getAttribute("method") || ji, i = Wi(e.getAttribute("enctype")) || Mi, a = new FormData(e);
+		r = o ? pr(o, t) : null, n = e.getAttribute("method") || ji, i = Wi(e.getAttribute("enctype")) || Mi, a = new FormData(e);
 	} else if (Pi(e) || Ii(e) && (e.type === "submit" || e.type === "image")) {
 		let o = e.form;
 		if (o == null) throw Error("Cannot submit a <button> or <input type=\"submit\"> without a <form>");
 		let s = e.getAttribute("formaction") || o.getAttribute("action");
-		if (r = s ? mr(s, t) : null, n = e.getAttribute("formmethod") || o.getAttribute("method") || ji, i = Wi(e.getAttribute("formenctype")) || Wi(o.getAttribute("enctype")) || Mi, a = new FormData(o, e), !Hi()) {
+		if (r = s ? pr(s, t) : null, n = e.getAttribute("formmethod") || o.getAttribute("method") || ji, i = Wi(e.getAttribute("formenctype")) || Wi(o.getAttribute("enctype")) || Mi, a = new FormData(o, e), !Hi()) {
 			let { name: t, type: n, value: r } = e;
 			if (n === "image") {
 				let e = t ? `${t}.` : "";
@@ -3019,7 +3029,7 @@ function Yi(e, t) {
 }
 function Xi(e, t, n, r) {
 	let i = typeof e == "string" ? new URL(e, typeof window > "u" ? "server://singlefetch/" : window.location.origin) : e;
-	return n ? i.pathname.endsWith("/") ? i.pathname = `${i.pathname}_.${r}` : i.pathname = `${i.pathname}.${r}` : i.pathname === "/" ? i.pathname = `_root.${r}` : t && mr(i.pathname, t) === "/" ? i.pathname = `${wr(t)}/_root.${r}` : i.pathname = `${wr(i.pathname)}.${r}`, i;
+	return n ? i.pathname.endsWith("/") ? i.pathname = `${i.pathname}_.${r}` : i.pathname = `${i.pathname}.${r}` : i.pathname === "/" ? i.pathname = `_root.${r}` : t && pr(i.pathname, t) === "/" ? i.pathname = `${Cr(t)}/_root.${r}` : i.pathname = `${Cr(i.pathname)}.${r}`, i;
 }
 async function Zi(e, t) {
 	if (e.id in t) return t[e.id];
@@ -3104,22 +3114,22 @@ function aa(e, t) {
 	}, []);
 }
 function oa() {
-	let e = U.useContext(Fr);
+	let e = W.useContext(Pr);
 	return Yi(e, "You must render this element inside a <DataRouterContext.Provider> element"), e;
 }
 function sa() {
-	let e = U.useContext(Ir);
+	let e = W.useContext(Fr);
 	return Yi(e, "You must render this element inside a <DataRouterStateContext.Provider> element"), e;
 }
-var ca = U.createContext(void 0);
+var ca = W.createContext(void 0);
 ca.displayName = "FrameworkContext";
 function la() {
-	let e = U.useContext(ca);
+	let e = W.useContext(ca);
 	return Yi(e, "You must render this element inside a <HydratedRouter> element"), e;
 }
 function ua(e, t) {
-	let n = U.useContext(ca), [r, i] = U.useState(!1), [a, o] = U.useState(!1), { onFocus: s, onBlur: c, onMouseEnter: l, onMouseLeave: u, onTouchStart: d } = t, f = U.useRef(null);
-	U.useEffect(() => {
+	let n = W.useContext(ca), [r, i] = W.useState(!1), [a, o] = W.useState(!1), { onFocus: s, onBlur: c, onMouseEnter: l, onMouseLeave: u, onTouchStart: d } = t, f = W.useRef(null);
+	W.useEffect(() => {
 		if (e === "render" && o(!0), e === "viewport") {
 			let e = new IntersectionObserver((e) => {
 				e.forEach((e) => {
@@ -3130,7 +3140,7 @@ function ua(e, t) {
 				e.disconnect();
 			};
 		}
-	}, [e]), U.useEffect(() => {
+	}, [e]), W.useEffect(() => {
 		if (r) {
 			let e = setTimeout(() => {
 				o(!0);
@@ -3171,24 +3181,24 @@ function da(e, t) {
 	};
 }
 function fa({ page: e, ...t }) {
-	let n = Rr(), { router: r } = oa(), i = U.useMemo(() => Jn(r.routes, e, r.basename), [
+	let n = Lr(), { router: r } = oa(), i = W.useMemo(() => qn(r.routes, e, r.basename), [
 		r.routes,
 		e,
 		r.basename
 	]);
-	return i ? n ? /* @__PURE__ */ U.createElement(ma, {
+	return i ? n ? /* @__PURE__ */ W.createElement(ma, {
 		page: e,
 		matches: i,
 		...t
-	}) : /* @__PURE__ */ U.createElement(ha, {
+	}) : /* @__PURE__ */ W.createElement(ha, {
 		page: e,
 		matches: i,
 		...t
 	}) : null;
 }
 function pa(e) {
-	let { manifest: t, routeModules: n } = la(), [r, i] = U.useState([]);
-	return U.useEffect(() => {
+	let { manifest: t, routeModules: n } = la(), [r, i] = W.useState([]);
+	return W.useEffect(() => {
 		let r = !1;
 		return ea(e, t, n).then((e) => {
 			r || i(e);
@@ -3202,7 +3212,7 @@ function pa(e) {
 	]), r;
 }
 function ma({ page: e, matches: t, ...n }) {
-	let r = J(), { future: i } = la(), { basename: a } = oa(), o = U.useMemo(() => {
+	let r = J(), { future: i } = la(), { basename: a } = oa(), o = W.useMemo(() => {
 		if (e === r.pathname + r.search + r.hash) return [];
 		let n = Xi(e, a, i.unstable_trailingSlashAwareDataRequests, "rsc"), o = !1, s = [];
 		for (let e of t) typeof e.route.shouldRevalidate == "function" ? o = !0 : s.push(e.route.id);
@@ -3214,7 +3224,7 @@ function ma({ page: e, matches: t, ...n }) {
 		r,
 		t
 	]);
-	return /* @__PURE__ */ U.createElement(U.Fragment, null, o.map((e) => /* @__PURE__ */ U.createElement("link", {
+	return /* @__PURE__ */ W.createElement(W.Fragment, null, o.map((e) => /* @__PURE__ */ W.createElement("link", {
 		key: e,
 		rel: "prefetch",
 		as: "fetch",
@@ -3223,19 +3233,19 @@ function ma({ page: e, matches: t, ...n }) {
 	})));
 }
 function ha({ page: e, matches: t, ...n }) {
-	let r = J(), { future: i, manifest: a, routeModules: o } = la(), { basename: s } = oa(), { loaderData: c, matches: l } = sa(), u = U.useMemo(() => ta(e, t, l, a, r, "data"), [
+	let r = J(), { future: i, manifest: a, routeModules: o } = la(), { basename: s } = oa(), { loaderData: c, matches: l } = sa(), u = W.useMemo(() => ta(e, t, l, a, r, "data"), [
 		e,
 		t,
 		l,
 		a,
 		r
-	]), d = U.useMemo(() => ta(e, t, l, a, r, "assets"), [
+	]), d = W.useMemo(() => ta(e, t, l, a, r, "assets"), [
 		e,
 		t,
 		l,
 		a,
 		r
-	]), f = U.useMemo(() => {
+	]), f = W.useMemo(() => {
 		if (e === r.pathname + r.search + r.hash) return [];
 		let n = /* @__PURE__ */ new Set(), l = !1;
 		if (t.forEach((e) => {
@@ -3254,19 +3264,19 @@ function ha({ page: e, matches: t, ...n }) {
 		t,
 		e,
 		o
-	]), p = U.useMemo(() => na(d, a), [d, a]), m = pa(d);
-	return /* @__PURE__ */ U.createElement(U.Fragment, null, f.map((e) => /* @__PURE__ */ U.createElement("link", {
+	]), p = W.useMemo(() => na(d, a), [d, a]), m = pa(d);
+	return /* @__PURE__ */ W.createElement(W.Fragment, null, f.map((e) => /* @__PURE__ */ W.createElement("link", {
 		key: e,
 		rel: "prefetch",
 		as: "fetch",
 		href: e,
 		...n
-	})), p.map((e) => /* @__PURE__ */ U.createElement("link", {
+	})), p.map((e) => /* @__PURE__ */ W.createElement("link", {
 		key: e,
 		rel: "modulepreload",
 		href: e,
 		...n
-	})), m.map(({ key: e, link: t }) => /* @__PURE__ */ U.createElement("link", {
+	})), m.map(({ key: e, link: t }) => /* @__PURE__ */ W.createElement("link", {
 		key: e,
 		nonce: n.nonce,
 		...t,
@@ -3280,19 +3290,19 @@ function ga(...e) {
 		});
 	};
 }
-U.Component;
+W.Component;
 var _a = typeof window < "u" && window.document !== void 0 && window.document.createElement !== void 0;
 try {
 	_a && (window.__reactRouterVersion = "7.15.1");
 } catch {}
 function va({ basename: e, children: t, history: n, useTransitions: r }) {
-	let [i, a] = U.useState({
+	let [i, a] = W.useState({
 		action: n.action,
 		location: n.location
-	}), o = U.useCallback((e) => {
-		r === !1 ? a(e) : U.startTransition(() => a(e));
+	}), o = W.useCallback((e) => {
+		r === !1 ? a(e) : W.startTransition(() => a(e));
 	}, [r]);
-	return U.useLayoutEffect(() => n.listen(o), [n, o]), /* @__PURE__ */ U.createElement(Oi, {
+	return W.useLayoutEffect(() => n.listen(o), [n, o]), /* @__PURE__ */ W.createElement(Oi, {
 		basename: e,
 		children: t,
 		location: i.location,
@@ -3302,13 +3312,13 @@ function va({ basename: e, children: t, history: n, useTransitions: r }) {
 	});
 }
 va.displayName = "unstable_HistoryRouter";
-var ya = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i, ba = U.forwardRef(function({ onClick: e, discover: t = "render", prefetch: n = "none", relative: r, reloadDocument: i, replace: a, mask: o, state: s, target: c, to: l, preventScrollReset: u, viewTransition: d, defaultShouldRevalidate: f, ...p }, m) {
-	let { basename: h, navigator: g, useTransitions: _ } = U.useContext(K), v = typeof l == "string" && ya.test(l), y = Mr(l, h);
+var ya = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i, ba = W.forwardRef(function({ onClick: e, discover: t = "render", prefetch: n = "none", relative: r, reloadDocument: i, replace: a, mask: o, state: s, target: c, to: l, preventScrollReset: u, viewTransition: d, defaultShouldRevalidate: f, ...p }, m) {
+	let { basename: h, navigator: g, useTransitions: _ } = W.useContext(q), v = typeof l == "string" && ya.test(l), y = jr(l, h);
 	l = y.to;
 	let b = Yr(l, { relative: r }), x = J(), S = null;
 	if (o) {
-		let e = xr(o, [], x.mask ? x.mask.pathname : "/", !0);
-		h !== "/" && (e.pathname = e.pathname === "/" ? h : Cr([h, e.pathname])), S = g.createHref(e);
+		let e = br(o, [], x.mask ? x.mask.pathname : "/", !0);
+		h !== "/" && (e.pathname = e.pathname === "/" ? h : Sr([h, e.pathname])), S = g.createHref(e);
 	}
 	let [C, w, T] = ua(n, p), E = Da(l, {
 		replace: a,
@@ -3324,7 +3334,7 @@ var ya = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i, ba = U.forwardRef(function({ onClick: 
 	function D(t) {
 		e && e(t), t.defaultPrevented || E(t);
 	}
-	let O = !(y.isExternal || i), k = /* @__PURE__ */ U.createElement("a", {
+	let O = !(y.isExternal || i), k = /* @__PURE__ */ W.createElement("a", {
 		...p,
 		...T,
 		href: (O ? S : void 0) || y.absoluteURL || b,
@@ -3333,12 +3343,12 @@ var ya = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i, ba = U.forwardRef(function({ onClick: 
 		target: c,
 		"data-discover": !v && t === "render" ? "true" : void 0
 	});
-	return C && !v ? /* @__PURE__ */ U.createElement(U.Fragment, null, k, /* @__PURE__ */ U.createElement(fa, { page: b })) : k;
+	return C && !v ? /* @__PURE__ */ W.createElement(W.Fragment, null, k, /* @__PURE__ */ W.createElement(fa, { page: b })) : k;
 });
 ba.displayName = "Link";
-var xa = U.forwardRef(function({ "aria-current": e = "page", caseSensitive: t = !1, className: n = "", end: r = !1, style: i, to: a, viewTransition: o, children: s, ...c }, l) {
-	let u = ni(a, { relative: c.relative }), d = J(), f = U.useContext(Ir), { navigator: p, basename: m } = U.useContext(K), h = f != null && Ra(u) && o === !0, g = p.encodeLocation ? p.encodeLocation(u).pathname : u.pathname, _ = d.pathname, v = f && f.navigation && f.navigation.location ? f.navigation.location.pathname : null;
-	t || (_ = _.toLowerCase(), v = v ? v.toLowerCase() : null, g = g.toLowerCase()), v && m && (v = mr(v, m) || v);
+var xa = W.forwardRef(function({ "aria-current": e = "page", caseSensitive: t = !1, className: n = "", end: r = !1, style: i, to: a, viewTransition: o, children: s, ...c }, l) {
+	let u = ni(a, { relative: c.relative }), d = J(), f = W.useContext(Fr), { navigator: p, basename: m } = W.useContext(q), h = f != null && Ra(u) && o === !0, g = p.encodeLocation ? p.encodeLocation(u).pathname : u.pathname, _ = d.pathname, v = f && f.navigation && f.navigation.location ? f.navigation.location.pathname : null;
+	t || (_ = _.toLowerCase(), v = v ? v.toLowerCase() : null, g = g.toLowerCase()), v && m && (v = pr(v, m) || v);
 	let y = g !== "/" && g.endsWith("/") ? g.length - 1 : g.length, b = _ === g || !r && _.startsWith(g) && _.charAt(y) === "/", x = v != null && (v === g || !r && v.startsWith(g) && v.charAt(g.length) === "/"), S = {
 		isActive: b,
 		isPending: x,
@@ -3351,7 +3361,7 @@ var xa = U.forwardRef(function({ "aria-current": e = "page", caseSensitive: t = 
 		h ? "transitioning" : null
 	].filter(Boolean).join(" ");
 	let T = typeof i == "function" ? i(S) : i;
-	return /* @__PURE__ */ U.createElement(ba, {
+	return /* @__PURE__ */ W.createElement(ba, {
 		...c,
 		"aria-current": C,
 		className: w,
@@ -3362,9 +3372,9 @@ var xa = U.forwardRef(function({ "aria-current": e = "page", caseSensitive: t = 
 	}, typeof s == "function" ? s(S) : s);
 });
 xa.displayName = "NavLink";
-var Sa = U.forwardRef(({ discover: e = "render", fetcherKey: t, navigate: n, reloadDocument: r, replace: i, state: a, method: o = ji, action: s, onSubmit: c, relative: l, preventScrollReset: u, viewTransition: d, defaultShouldRevalidate: f, ...p }, m) => {
-	let { useTransitions: h } = U.useContext(K), g = ja(), _ = Ma(s, { relative: l }), v = o.toLowerCase() === "get" ? "get" : "post", y = typeof s == "string" && ya.test(s);
-	return /* @__PURE__ */ U.createElement("form", {
+var Sa = W.forwardRef(({ discover: e = "render", fetcherKey: t, navigate: n, reloadDocument: r, replace: i, state: a, method: o = ji, action: s, onSubmit: c, relative: l, preventScrollReset: u, viewTransition: d, defaultShouldRevalidate: f, ...p }, m) => {
+	let { useTransitions: h } = W.useContext(q), g = ja(), _ = Ma(s, { relative: l }), v = o.toLowerCase() === "get" ? "get" : "post", y = typeof s == "string" && ya.test(s);
+	return /* @__PURE__ */ W.createElement("form", {
 		ref: m,
 		method: v,
 		action: _,
@@ -3382,7 +3392,7 @@ var Sa = U.forwardRef(({ discover: e = "render", fetcherKey: t, navigate: n, rel
 				viewTransition: d,
 				defaultShouldRevalidate: f
 			});
-			h && n !== !1 ? U.startTransition(() => p()) : p();
+			h && n !== !1 ? W.startTransition(() => p()) : p();
 		},
 		...p,
 		"data-discover": !y && e === "render" ? "true" : void 0
@@ -3390,12 +3400,12 @@ var Sa = U.forwardRef(({ discover: e = "render", fetcherKey: t, navigate: n, rel
 });
 Sa.displayName = "Form";
 function Ca({ getKey: e, storageKey: t, ...n }) {
-	let r = U.useContext(ca), { basename: i } = U.useContext(K), a = J(), o = yi();
+	let r = W.useContext(ca), { basename: i } = W.useContext(q), a = J(), o = yi();
 	Ia({
 		getKey: e,
 		storageKey: t
 	});
-	let s = U.useMemo(() => {
+	let s = W.useMemo(() => {
 		if (!r || !e) return null;
 		let t = Fa(a, o, i, e);
 		return t === a.key ? null : t;
@@ -3413,7 +3423,7 @@ function Ca({ getKey: e, storageKey: t, ...n }) {
 			console.error(t), sessionStorage.removeItem(e);
 		}
 	}).toString();
-	return /* @__PURE__ */ U.createElement("script", {
+	return /* @__PURE__ */ W.createElement("script", {
 		...n,
 		suppressHydrationWarning: !0,
 		dangerouslySetInnerHTML: { __html: `(${c})(${Ji(JSON.stringify(t || Na))}, ${Ji(JSON.stringify(s))})` }
@@ -3424,19 +3434,19 @@ function wa(e) {
 	return `${e} must be used within a data router.  See https://reactrouter.com/en/main/routers/picking-a-router.`;
 }
 function Ta(e) {
-	let t = U.useContext(Fr);
-	return W(t, wa(e)), t;
+	let t = W.useContext(Pr);
+	return G(t, wa(e)), t;
 }
 function Ea(e) {
-	let t = U.useContext(Ir);
-	return W(t, wa(e)), t;
+	let t = W.useContext(Fr);
+	return G(t, wa(e)), t;
 }
 function Da(e, { target: t, replace: n, mask: r, state: i, preventScrollReset: a, relative: o, viewTransition: s, defaultShouldRevalidate: c, useTransitions: l } = {}) {
 	let u = $r(), d = J(), f = ni(e, { relative: o });
-	return U.useCallback((p) => {
+	return W.useCallback((p) => {
 		if (Ri(p, t)) {
 			p.preventDefault();
-			let t = n === void 0 ? Kn(d) === Kn(f) : n, m = () => u(e, {
+			let t = n === void 0 ? Gn(d) === Gn(f) : n, m = () => u(e, {
 				replace: t,
 				mask: r,
 				state: i,
@@ -3445,7 +3455,7 @@ function Da(e, { target: t, replace: n, mask: r, state: i, preventScrollReset: a
 				viewTransition: s,
 				defaultShouldRevalidate: c
 			});
-			l ? U.startTransition(() => m()) : m();
+			l ? W.startTransition(() => m()) : m();
 		}
 	}, [
 		d,
@@ -3464,17 +3474,17 @@ function Da(e, { target: t, replace: n, mask: r, state: i, preventScrollReset: a
 	]);
 }
 function Oa(e) {
-	G(typeof URLSearchParams < "u", "You cannot use the `useSearchParams` hook in a browser that does not support the URLSearchParams API. If you need to support Internet Explorer 11, we recommend you load a polyfill such as https://github.com/ungap/url-search-params.");
-	let t = U.useRef(zi(e)), n = U.useRef(!1), r = J(), i = U.useMemo(() => Bi(r.search, n.current ? null : t.current), [r.search]), a = $r();
-	return [i, U.useCallback((e, t) => {
+	K(typeof URLSearchParams < "u", "You cannot use the `useSearchParams` hook in a browser that does not support the URLSearchParams API. If you need to support Internet Explorer 11, we recommend you load a polyfill such as https://github.com/ungap/url-search-params.");
+	let t = W.useRef(zi(e)), n = W.useRef(!1), r = J(), i = W.useMemo(() => Bi(r.search, n.current ? null : t.current), [r.search]), a = $r();
+	return [i, W.useCallback((e, t) => {
 		let r = zi(typeof e == "function" ? e(new URLSearchParams(i)) : e);
 		n.current = !0, a("?" + r, t);
 	}, [a, i])];
 }
 var ka = 0, Aa = () => `__${String(++ka)}__`;
 function ja() {
-	let { router: e } = Ta("useSubmit"), { basename: t } = U.useContext(K), n = _i(), r = e.fetch, i = e.navigate;
-	return U.useCallback(async (e, a = {}) => {
+	let { router: e } = Ta("useSubmit"), { basename: t } = W.useContext(q), n = _i(), r = e.fetch, i = e.navigate;
+	return W.useCallback(async (e, a = {}) => {
 		let { action: o, method: s, encType: c, formData: l, body: u } = Gi(e, t);
 		a.navigate === !1 ? await r(a.fetcherKey || Aa(), n, a.action || o, {
 			defaultShouldRevalidate: a.defaultShouldRevalidate,
@@ -3505,8 +3515,8 @@ function ja() {
 	]);
 }
 function Ma(e, { relative: t } = {}) {
-	let { basename: n } = U.useContext(K), r = U.useContext(q);
-	W(r, "useFormAction must be used inside a RouteContext");
+	let { basename: n } = W.useContext(q), r = W.useContext(Hr);
+	G(r, "useFormAction must be used inside a RouteContext");
 	let [i] = r.matches.slice(-1), a = { ...ni(e || ".", { relative: t }) }, o = J();
 	if (e == null) {
 		a.search = o.search;
@@ -3517,21 +3527,21 @@ function Ma(e, { relative: t } = {}) {
 			a.search = n ? `?${n}` : "";
 		}
 	}
-	return (!e || e === ".") && i.route.index && (a.search = a.search ? a.search.replace(/^\?/, "?index&") : "?index"), n !== "/" && (a.pathname = a.pathname === "/" ? n : Cr([n, a.pathname])), Kn(a);
+	return (!e || e === ".") && i.route.index && (a.search = a.search ? a.search.replace(/^\?/, "?index&") : "?index"), n !== "/" && (a.pathname = a.pathname === "/" ? n : Sr([n, a.pathname])), Gn(a);
 }
 var Na = "react-router-scroll-positions", Pa = {};
 function Fa(e, t, n, r) {
 	let i = null;
 	return r && (i = r(n === "/" ? e : {
 		...e,
-		pathname: mr(e.pathname, n) || e.pathname
+		pathname: pr(e.pathname, n) || e.pathname
 	}, t)), i ??= e.key, i;
 }
 function Ia({ getKey: e, storageKey: t } = {}) {
-	let { router: n } = Ta("useScrollRestoration"), { restoreScrollPosition: r, preventScrollReset: i } = Ea("useScrollRestoration"), { basename: a } = U.useContext(K), o = J(), s = yi(), c = vi();
-	U.useEffect(() => (window.history.scrollRestoration = "manual", () => {
+	let { router: n } = Ta("useScrollRestoration"), { restoreScrollPosition: r, preventScrollReset: i } = Ea("useScrollRestoration"), { basename: a } = W.useContext(q), o = J(), s = yi(), c = vi();
+	W.useEffect(() => (window.history.scrollRestoration = "manual", () => {
 		window.history.scrollRestoration = "auto";
-	}), []), La(U.useCallback(() => {
+	}), []), La(W.useCallback(() => {
 		if (c.state === "idle") {
 			let t = Fa(o, s, a, e);
 			Pa[t] = window.scrollY;
@@ -3539,7 +3549,7 @@ function Ia({ getKey: e, storageKey: t } = {}) {
 		try {
 			sessionStorage.setItem(t || Na, JSON.stringify(Pa));
 		} catch (e) {
-			G(!1, `Failed to save scroll positions in sessionStorage, <ScrollRestoration /> will not work properly (${e}).`);
+			K(!1, `Failed to save scroll positions in sessionStorage, <ScrollRestoration /> will not work properly (${e}).`);
 		}
 		window.history.scrollRestoration = "auto";
 	}, [
@@ -3549,19 +3559,19 @@ function Ia({ getKey: e, storageKey: t } = {}) {
 		o,
 		s,
 		t
-	])), typeof document < "u" && (U.useLayoutEffect(() => {
+	])), typeof document < "u" && (W.useLayoutEffect(() => {
 		try {
 			let e = sessionStorage.getItem(t || Na);
 			e && (Pa = JSON.parse(e));
 		} catch {}
-	}, [t]), U.useLayoutEffect(() => {
+	}, [t]), W.useLayoutEffect(() => {
 		let t = n?.enableScrollRestoration(Pa, () => window.scrollY, e ? (t, n) => Fa(t, n, a, e) : void 0);
 		return () => t && t();
 	}, [
 		n,
 		a,
 		e
-	]), U.useLayoutEffect(() => {
+	]), W.useLayoutEffect(() => {
 		if (r !== !1) {
 			if (typeof r == "number") {
 				window.scrollTo(0, r);
@@ -3576,7 +3586,7 @@ function Ia({ getKey: e, storageKey: t } = {}) {
 					}
 				}
 			} catch {
-				G(!1, `"${o.hash.slice(1)}" is not a decodable element ID. The view will not scroll to it.`);
+				K(!1, `"${o.hash.slice(1)}" is not a decodable element ID. The view will not scroll to it.`);
 			}
 			i !== !0 && window.scrollTo(0, 0);
 		}
@@ -3588,7 +3598,7 @@ function Ia({ getKey: e, storageKey: t } = {}) {
 }
 function La(e, t) {
 	let { capture: n } = t || {};
-	U.useEffect(() => {
+	W.useEffect(() => {
 		let t = n == null ? void 0 : { capture: n };
 		return window.addEventListener("pagehide", e, t), () => {
 			window.removeEventListener("pagehide", e, t);
@@ -3596,12 +3606,12 @@ function La(e, t) {
 	}, [e, n]);
 }
 function Ra(e, { relative: t } = {}) {
-	let n = U.useContext(zr);
-	W(n != null, "`useViewTransitionState` must be used within `react-router-dom`'s `RouterProvider`.  Did you accidentally import `RouterProvider` from `react-router`?");
+	let n = W.useContext(Rr);
+	G(n != null, "`useViewTransitionState` must be used within `react-router-dom`'s `RouterProvider`.  Did you accidentally import `RouterProvider` from `react-router`?");
 	let { basename: r } = Ta("useViewTransitionState"), i = ni(e, { relative: t });
 	if (!n.isTransitioning) return !1;
-	let a = mr(n.currentLocation.pathname, r) || n.currentLocation.pathname, o = mr(n.nextLocation.pathname, r) || n.nextLocation.pathname;
-	return dr(i.pathname, o) != null || dr(i.pathname, a) != null;
+	let a = pr(n.currentLocation.pathname, r) || n.currentLocation.pathname, o = pr(n.nextLocation.pathname, r) || n.nextLocation.pathname;
+	return ur(i.pathname, o) != null || ur(i.pathname, a) != null;
 }
 //#endregion
 //#region node_modules/goober/dist/goober.modern.js
@@ -3760,8 +3770,8 @@ var no = (e) => typeof e == "function", ro = (e, t) => no(e) ? e(t) : e, io = ((
 	loading: Infinity,
 	custom: 4e3
 }, vo = (e = {}, t = so) => {
-	let [n, r] = (0, U.useState)(fo[t] || uo), i = (0, U.useRef)(fo[t]);
-	(0, U.useEffect)(() => (i.current !== fo[t] && r(fo[t]), lo.push([t, r]), () => {
+	let [n, r] = (0, W.useState)(fo[t] || uo), i = (0, W.useRef)(fo[t]);
+	(0, W.useEffect)(() => (i.current !== fo[t] && r(fo[t]), lo.push([t, r]), () => {
 		let e = lo.findIndex(([e]) => e === t);
 		e > -1 && lo.splice(e, 1);
 	}), [t]);
@@ -3835,7 +3845,7 @@ Y.error = bo("error"), Y.success = bo("success"), Y.loading = bo("loading"), Y.c
 	}), e;
 };
 var xo = 1e3, So = (e, t = "default") => {
-	let { toasts: n, pausedAt: r } = vo(e, t), i = (0, U.useRef)(/* @__PURE__ */ new Map()).current, a = (0, U.useCallback)((e, t = xo) => {
+	let { toasts: n, pausedAt: r } = vo(e, t), i = (0, W.useRef)(/* @__PURE__ */ new Map()).current, a = (0, W.useCallback)((e, t = xo) => {
 		if (i.has(e)) return;
 		let n = setTimeout(() => {
 			i.delete(e), o({
@@ -3845,7 +3855,7 @@ var xo = 1e3, So = (e, t = "default") => {
 		}, t);
 		i.set(e, n);
 	}, []);
-	(0, U.useEffect)(() => {
+	(0, W.useEffect)(() => {
 		if (r) return;
 		let e = Date.now(), i = n.map((n) => {
 			if (n.duration === Infinity) return;
@@ -3864,12 +3874,12 @@ var xo = 1e3, So = (e, t = "default") => {
 		r,
 		t
 	]);
-	let o = (0, U.useCallback)(go(t), [t]), s = (0, U.useCallback)(() => {
+	let o = (0, W.useCallback)(go(t), [t]), s = (0, W.useCallback)(() => {
 		o({
 			type: 5,
 			time: Date.now()
 		});
-	}, [o]), c = (0, U.useCallback)((e, t) => {
+	}, [o]), c = (0, W.useCallback)((e, t) => {
 		o({
 			type: 1,
 			toast: {
@@ -3877,16 +3887,16 @@ var xo = 1e3, So = (e, t = "default") => {
 				height: t
 			}
 		});
-	}, [o]), l = (0, U.useCallback)(() => {
+	}, [o]), l = (0, W.useCallback)(() => {
 		r && o({
 			type: 6,
 			time: Date.now()
 		});
-	}, [r, o]), u = (0, U.useCallback)((e, t) => {
+	}, [r, o]), u = (0, W.useCallback)((e, t) => {
 		let { reverseOrder: r = !1, gutter: i = 8, defaultPosition: a } = t || {}, o = n.filter((t) => (t.position || a) === (e.position || a) && t.height), s = o.findIndex((t) => t.id === e.id), c = o.filter((e, t) => t < s && e.visible).length;
 		return o.filter((e) => e.visible).slice(...r ? [c + 1] : [0, c]).reduce((e, t) => e + (t.height || 0) + i, 0);
 	}, [n]);
-	return (0, U.useEffect)(() => {
+	return (0, W.useEffect)(() => {
 		n.forEach((e) => {
 			if (e.dismissed) a(e.id, e.removeDelay);
 			else {
@@ -4051,7 +4061,7 @@ to {
     forwards;
 `, Io = ({ toast: e }) => {
 	let { icon: t, type: n, iconTheme: r } = e;
-	return t === void 0 ? n === "blank" ? null : U.createElement(No, null, U.createElement(Oo, { ...r }), n !== "loading" && U.createElement(Mo, null, n === "error" ? U.createElement(Eo, { ...r }) : U.createElement(jo, { ...r }))) : typeof t == "string" ? U.createElement(Fo, null, t) : t;
+	return t === void 0 ? n === "blank" ? null : W.createElement(No, null, W.createElement(Oo, { ...r }), n !== "loading" && W.createElement(Mo, null, n === "error" ? W.createElement(Eo, { ...r }) : W.createElement(jo, { ...r }))) : typeof t == "string" ? W.createElement(Fo, null, t) : t;
 }, Lo = (e) => `
 0% {transform: translate3d(0,${e * -200}%,0) scale(.6); opacity:.5;}
 100% {transform: translate3d(0,0,0) scale(1); opacity:1;}
@@ -4080,9 +4090,9 @@ to {
 `, Uo = (e, t) => {
 	let n = e.includes("top") ? 1 : -1, [r, i] = ao() ? [zo, Bo] : [Lo(n), Ro(n)];
 	return { animation: t ? `${$a(r)} 0.35s cubic-bezier(.21,1.02,.73,1) forwards` : `${$a(i)} 0.4s forwards cubic-bezier(.06,.71,.55,1)` };
-}, Wo = U.memo(({ toast: e, position: t, style: n, children: r }) => {
-	let i = e.height ? Uo(e.position || t || "top-center", e.visible) : { opacity: 0 }, a = U.createElement(Io, { toast: e }), o = U.createElement(Ho, { ...e.ariaProps }, ro(e.message, e));
-	return U.createElement(Vo, {
+}, Wo = W.memo(({ toast: e, position: t, style: n, children: r }) => {
+	let i = e.height ? Uo(e.position || t || "top-center", e.visible) : { opacity: 0 }, a = W.createElement(Io, { toast: e }), o = W.createElement(Ho, { ...e.ariaProps }, ro(e.message, e));
+	return W.createElement(Vo, {
 		className: e.className,
 		style: {
 			...i,
@@ -4092,11 +4102,11 @@ to {
 	}, typeof r == "function" ? r({
 		icon: a,
 		message: o
-	}) : U.createElement(U.Fragment, null, a, o));
+	}) : W.createElement(W.Fragment, null, a, o));
 });
-eo(U.createElement);
+eo(W.createElement);
 var Go = ({ id: e, className: t, style: n, onHeightUpdate: r, children: i }) => {
-	let a = U.useCallback((t) => {
+	let a = W.useCallback((t) => {
 		if (t) {
 			let n = () => {
 				let n = t.getBoundingClientRect().height;
@@ -4109,7 +4119,7 @@ var Go = ({ id: e, className: t, style: n, onHeightUpdate: r, children: i }) => 
 			});
 		}
 	}, [e, r]);
-	return U.createElement("div", {
+	return W.createElement("div", {
 		ref: a,
 		className: t,
 		style: n
@@ -4133,7 +4143,7 @@ var Go = ({ id: e, className: t, style: n, onHeightUpdate: r, children: i }) => 
   }
 `, Jo = 16, Yo = ({ reverseOrder: e, position: t = "top-center", toastOptions: n, gutter: r, children: i, toasterId: a, containerStyle: o, containerClassName: s }) => {
 	let { toasts: c, handlers: l } = So(n, a);
-	return U.createElement("div", {
+	return W.createElement("div", {
 		"data-rht-toaster": a || "",
 		style: {
 			position: "fixed",
@@ -4154,13 +4164,13 @@ var Go = ({ id: e, className: t, style: n, onHeightUpdate: r, children: i }) => 
 			gutter: r,
 			defaultPosition: t
 		}));
-		return U.createElement(Go, {
+		return W.createElement(Go, {
 			id: n.id,
 			key: n.id,
 			onHeightUpdate: l.updateHeight,
 			className: n.visible ? qo : "",
 			style: o
-		}, n.type === "custom" ? ro(n.message, n) : i ? i(n) : U.createElement(Wo, {
+		}, n.type === "custom" ? ro(n.message, n) : i ? i(n) : W.createElement(Wo, {
 			toast: n,
 			position: a
 		}));
@@ -4181,9 +4191,9 @@ var Go = ({ id: e, className: t, style: n, onHeightUpdate: r, children: i }) => 
 }, ns = (e) => {
 	for (let t in e) if (t.startsWith("aria-") || t === "role" || t === "title") return !0;
 	return !1;
-}, rs = (0, U.createContext)({}), is = () => (0, U.useContext)(rs), as = (0, U.forwardRef)(({ color: e, size: t, strokeWidth: n, absoluteStrokeWidth: r, className: i = "", children: a, iconNode: o, ...s }, c) => {
+}, rs = (0, W.createContext)({}), is = () => (0, W.useContext)(rs), as = (0, W.forwardRef)(({ color: e, size: t, strokeWidth: n, absoluteStrokeWidth: r, className: i = "", children: a, iconNode: o, ...s }, c) => {
 	let { size: l = 24, strokeWidth: u = 2, absoluteStrokeWidth: d = !1, color: f = "currentColor", className: p = "" } = is() ?? {}, m = r ?? d ? Number(n ?? u) * 24 / Number(t ?? l) : n ?? u;
-	return (0, U.createElement)("svg", {
+	return (0, W.createElement)("svg", {
 		ref: c,
 		...ts,
 		width: t ?? l ?? ts.width,
@@ -4193,9 +4203,9 @@ var Go = ({ id: e, className: t, style: n, onHeightUpdate: r, children: i }) => 
 		className: Zo("lucide", p, i),
 		...!a && !ns(s) && { "aria-hidden": "true" },
 		...s
-	}, [...o.map(([e, t]) => (0, U.createElement)(e, t)), ...Array.isArray(a) ? a : [a]]);
+	}, [...o.map(([e, t]) => (0, W.createElement)(e, t)), ...Array.isArray(a) ? a : [a]]);
 }), os = (e, t) => {
-	let n = (0, U.forwardRef)(({ className: n, ...r }, i) => (0, U.createElement)(as, {
+	let n = (0, W.forwardRef)(({ className: n, ...r }, i) => (0, W.createElement)(as, {
 		ref: i,
 		iconNode: t,
 		className: Zo(`lucide-${Qo(es(e))}`, `lucide-${e}`, n),
@@ -4270,7 +4280,7 @@ var Go = ({ id: e, className: t, style: n, onHeightUpdate: r, children: i }) => 
 		d: "m2 2 20 20",
 		key: "1ooewy"
 	}]
-]), fs = Vn();
+]), fs = Bn();
 function ps(e) {
 	var t, n, r = "";
 	if (typeof e == "string" || typeof e == "number") r += e;
@@ -4336,20 +4346,20 @@ function ys(...e) {
 	};
 }
 function bs(...e) {
-	return U.useCallback(ys(...e), e);
+	return W.useCallback(ys(...e), e);
 }
 //#endregion
 //#region node_modules/@radix-ui/react-slot/dist/index.mjs
 // @__NO_SIDE_EFFECTS__
 function xs(e) {
-	let t = /* @__PURE__ */ Cs(e), n = U.forwardRef((e, n) => {
-		let { children: r, ...i } = e, a = U.Children.toArray(r), o = a.find(Ts);
+	let t = /* @__PURE__ */ Cs(e), n = W.forwardRef((e, n) => {
+		let { children: r, ...i } = e, a = W.Children.toArray(r), o = a.find(Ts);
 		if (o) {
-			let e = o.props.children, r = a.map((t) => t === o ? U.Children.count(e) > 1 ? U.Children.only(null) : U.isValidElement(e) ? e.props.children : null : t);
+			let e = o.props.children, r = a.map((t) => t === o ? W.Children.count(e) > 1 ? W.Children.only(null) : W.isValidElement(e) ? e.props.children : null : t);
 			return /* @__PURE__ */ (0, fs.jsx)(t, {
 				...i,
 				ref: n,
-				children: U.isValidElement(e) ? U.cloneElement(e, void 0, r) : null
+				children: W.isValidElement(e) ? W.cloneElement(e, void 0, r) : null
 			});
 		}
 		return /* @__PURE__ */ (0, fs.jsx)(t, {
@@ -4363,19 +4373,19 @@ function xs(e) {
 var Ss = /* @__PURE__ */ xs("Slot");
 // @__NO_SIDE_EFFECTS__
 function Cs(e) {
-	let t = U.forwardRef((e, t) => {
+	let t = W.forwardRef((e, t) => {
 		let { children: n, ...r } = e;
-		if (U.isValidElement(n)) {
+		if (W.isValidElement(n)) {
 			let e = Ds(n), i = Es(r, n.props);
-			return n.type !== U.Fragment && (i.ref = t ? ys(t, e) : e), U.cloneElement(n, i);
+			return n.type !== W.Fragment && (i.ref = t ? ys(t, e) : e), W.cloneElement(n, i);
 		}
-		return U.Children.count(n) > 1 ? U.Children.only(null) : null;
+		return W.Children.count(n) > 1 ? W.Children.only(null) : null;
 	});
 	return t.displayName = `${e}.SlotClone`, t;
 }
 var ws = Symbol("radix.slottable");
 function Ts(e) {
-	return U.isValidElement(e) && typeof e.type == "function" && "__radixId" in e.type && e.type.__radixId === ws;
+	return W.isValidElement(e) && typeof e.type == "function" && "__radixId" in e.type && e.type.__radixId === ws;
 }
 function Es(e, t) {
 	let n = { ...t };
@@ -6158,4 +6168,4 @@ function el({ className: e, variant: t = "default", size: n = "default", asChild
 	});
 }
 //#endregion
-export { d as A, ti as C, Nn as D, Fn as E, s as M, l as N, Pn as O, $r as S, Vn as T, Ti as _, ys as a, ki as b, us as c, ss as d, os as f, ba as g, Xo as h, xs as i, o as j, Ln as k, ls as l, Y as m, $c as n, bs as o, Yo as p, Qc as r, ds as s, el as t, cs as u, Ei as v, Oa as w, J as x, Di as y };
+export { d as A, ti as C, Mn as D, Pn as E, s as M, l as N, Nn as O, $r as S, Bn as T, Ti as _, ys as a, ki as b, us as c, ss as d, os as f, ba as g, Xo as h, xs as i, o as j, In as k, ls as l, Y as m, $c as n, bs as o, Yo as p, Qc as r, ds as s, el as t, cs as u, Ei as v, Oa as w, J as x, Di as y };
