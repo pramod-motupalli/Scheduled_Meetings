@@ -1309,7 +1309,6 @@ const Meeting = () => {
     };
 
     const handleLeave = () => {
-        const searchParams = new URLSearchParams(window.location.search);
         navigate("/thank-you", {
             state: {
                 company,
@@ -1317,7 +1316,7 @@ const Meeting = () => {
                 api_key,
                 meetingId: meetingId,
                 role: searchParams.get("role"),
-                name: searchParams.get("name")
+                name: searchParams.get("name") || participantName
             }
         });
     };

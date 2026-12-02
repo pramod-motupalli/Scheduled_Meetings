@@ -1,6 +1,5 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import HuddleWidget from "./HuddleWidget.jsx";
 import { EmbeddedApp } from "../App.jsx";
 import { configureSdkApi } from "../services/api.js";
 import appCss from "../index.css?inline";
@@ -173,10 +172,36 @@ function createHuddleInstance(config = {}) {
     }
   };
 
+  const resolveInitialRoute = (options = {}) => {
+    if (options.route) {
+      return options.route;
+    }
+
+    const view = options.view || "lobby";
+    if (view === "app" || view === "schedule") {
+      return "/dashboard";
+    }
+
+    const meetingCode = options.meetingCode || defaultMeetingCode;
+    if (!meetingCode) {
+      throw new Error("meetingCode is required.");
+    }
+
+    if (view === "room") {
+      const params = new URLSearchParams();
+      if (options.name) params.set("name", options.name);
+      if (options.role) params.set("role", options.role);
+      const query = params.toString();
+      return `/room/${encodeURIComponent(meetingCode)}${query ? `?${query}` : ""}`;
+    }
+
+    return `/lobby/${encodeURIComponent(meetingCode)}`;
+  };
+
   const renderApp = (targetEl, mode, options = {}) => {
     ensureToken();
     applySessionToken(currentToken);
-    const initialRoute = options.route || "/dashboard";
+    const initialRoute = resolveInitialRoute(options);
 
     unmount();
     const isInline = mode === "inline";
@@ -251,34 +276,8 @@ function createHuddleInstance(config = {}) {
     );
   };
 
-  const renderWidget = (targetEl, mode, options = {}) => {
-    if (options.view === "app") {
-      return renderApp(targetEl, mode, options);
-    }
-    ensureToken();
-    const view = options.view || "lobby";
-    const meetingCode = options.meetingCode || defaultMeetingCode;
-
-    if (view !== "schedule" && !meetingCode) {
-      throw new Error("meetingCode is required.");
-    }
-
-    unmount();
-    const { host, root } = createShadowHost(targetEl);
-    activeInstance = { host, root };
-
-    root.render(
-      <HuddleWidget
-        publicKey={publicKey}
-        sessionToken={currentToken}
-        apiBaseUrl={apiBaseUrl}
-        meetingCode={meetingCode}
-        initialView={view}
-        mode={mode}
-        onEvent={onEvent}
-        onClose={unmount}
-      />
-    );
+  const renderScreen = (targetEl, mode, options = {}) => {
+    return renderApp(targetEl, mode, options);
   };
 
   const sdkFetch = async (path, init = {}) => {
@@ -353,13 +352,13 @@ function createHuddleInstance(config = {}) {
 
   return {
     open(options = {}) {
-      renderWidget(document.body, "modal", options);
+      renderScreen(document.body, "modal", options);
     },
     openSchedule(options = {}) {
-      renderWidget(document.body, "modal", { ...options, view: "schedule" });
+      renderScreen(document.body, "modal", { ...options, view: "schedule" });
     },
     openApp(options = {}) {
-      renderApp(document.body, "modal", options);
+      renderScreen(document.body, "modal", { ...options, view: "app" });
     },
     mount(selectorOrEl, options = {}) {
       const el =
@@ -369,7 +368,7 @@ function createHuddleInstance(config = {}) {
       if (!el) {
         throw new Error("Huddle.mount target element not found.");
       }
-      renderWidget(el, "inline", options);
+      renderScreen(el, "inline", options);
     },
     mountApp(selectorOrEl, options = {}) {
       const el =
@@ -379,7 +378,7 @@ function createHuddleInstance(config = {}) {
       if (!el) {
         throw new Error("Huddle.mountApp target element not found.");
       }
-      renderApp(el, "inline", options);
+      renderScreen(el, "inline", { ...options, view: "app" });
     },
     scheduleInterview,
     scheduleMeeting: scheduleInterview,

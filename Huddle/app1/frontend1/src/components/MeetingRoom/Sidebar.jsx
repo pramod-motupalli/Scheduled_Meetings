@@ -11,19 +11,20 @@ import {
     MicOff,
     Pin,
 } from "lucide-react";
-import { microserviceApi } from "../../services/api";
+import { microserviceApi, getSdkConfig } from "../../services/api";
 import toast from "react-hot-toast";
 
-const apiBaseUrl =
-    import.meta.env.VITE_MICROSERVICE_URL || "";
-
-// Derive WebSocket base URL from the browser host — same approach as MeetingRoom/index.jsx.
-// This ensures the WS connection goes through the Vite proxy (/ws → :8000) and works
-// for every device (localhost, ngrok, LAN IP) without a hardcoded hostname.
-const wsBaseUrl = (() => {
+const getWsBaseUrl = () => {
+    const sdk = getSdkConfig();
+    if (sdk.enabled && sdk.wsUrl) {
+        return sdk.wsUrl;
+    }
+    if (sdk.enabled && sdk.apiBaseUrl) {
+        return sdk.apiBaseUrl.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
+    }
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${proto}//${window.location.host}`;
-})();
+};
 
 const INVITE_STORAGE_KEY = (meetingId) => `invited_participants_${meetingId}`;
 
@@ -218,18 +219,16 @@ const Sidebar = ({
 
         const loadChatHistory = async () => {
             try {
-                const response = await fetch(
-                    `${apiBaseUrl}/api/chat/${meetingId}/`,
+                const response = await microserviceApi.get(
+                    `/api/chat/${meetingId}/`,
                 );
-                if (response.ok) {
-                    const data = await response.json();
-                    const formatted = data.map((msg) => ({
-                        sender: msg.user,
-                        text: msg.message,
-                        user_id: msg.user_id,
-                    }));
-                    setChatMessages(formatted);
-                }
+                const data = response.data || [];
+                const formatted = data.map((msg) => ({
+                    sender: msg.user,
+                    text: msg.message,
+                    user_id: msg.user_id,
+                }));
+                setChatMessages(formatted);
             } catch (err) {
                 console.error("Failed to load chat history:", err);
             }
@@ -250,7 +249,7 @@ const Sidebar = ({
 
         const connect = () => {
             if (isUnmounted) return;
-            const wsUrl = `${wsBaseUrl}/ws/chat/${meetingId}/`;
+            const wsUrl = `${getWsBaseUrl()}/ws/chat/${meetingId}/`;
             console.log("[ChatWS] Connecting to", wsUrl);
             socket = new WebSocket(wsUrl);
             chatSocketRef.current = socket;

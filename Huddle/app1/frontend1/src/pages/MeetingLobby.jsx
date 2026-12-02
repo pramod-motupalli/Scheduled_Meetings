@@ -13,7 +13,7 @@ import {
     AlertCircle,
     Camera,
 } from "lucide-react";
-import { microserviceApi } from "@/services/api";
+import { microserviceApi, getSdkConfig } from "@/services/api";
 import placeholderImg from "../assets/placeholder.png";
 import toast from "react-hot-toast";
 
@@ -286,7 +286,7 @@ export default function MeetingLobby() {
         const token = localStorage.getItem("token");
         const isLoggedIn = !!token && token !== "null" && token !== "undefined";
 
-        if (api_key && !isMicroserviceAuth && !isLoggedIn) {
+        if (api_key && !isMicroserviceAuth && !isLoggedIn && !getSdkConfig().enabled) {
             const frontendUrl = window.location.origin;
             const targetUrl = `${frontendUrl}/auth-return?redirect=/${company}/${letter || "a"}/${api_key}/${meeting_id}`;
             window.location.href = `/api/login/?next=${encodeURIComponent(targetUrl)}`;
