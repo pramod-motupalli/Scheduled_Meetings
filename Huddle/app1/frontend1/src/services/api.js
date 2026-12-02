@@ -14,11 +14,11 @@ let sdkConfig = {
 };
 
 export function configureSdkApi({
-  apiBaseUrl = "",
-  wsUrl = "",
-  livekitUrl = "",
-  publicKey = "",
-  sessionToken = "",
+  apiBaseUrl = sdkConfig.apiBaseUrl,
+  wsUrl = sdkConfig.wsUrl,
+  livekitUrl = sdkConfig.livekitUrl,
+  publicKey = sdkConfig.publicKey,
+  sessionToken = sdkConfig.sessionToken,
   user = sdkConfig.user,
   refreshSession = sdkConfig.refreshSession,
   onClose = sdkConfig.onClose,
