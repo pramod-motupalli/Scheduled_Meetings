@@ -34,7 +34,7 @@ def dispatch_product_webhook(self, webhook_url: str, event: str, payload: dict):
     if not webhook_url:
         return
     body = json.dumps({"event": event, "data": payload}, sort_keys=True)
-    secret = getattr(settings, "API_KEY_HMAC_SECRET", settings.SECRET_KEY)
+    secret = getattr(settings, "API_KEY_HMAC_SECRET", None) or settings.SECRET_KEY
     signature = hmac.new(secret.encode("utf-8"), body.encode("utf-8"), hashlib.sha256).hexdigest()
 
     try:

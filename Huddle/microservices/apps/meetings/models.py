@@ -50,7 +50,7 @@ class ProductApiKey(models.Model):
         import hashlib
         import hmac
         from django.conf import settings
-        secret = getattr(settings, "API_KEY_HMAC_SECRET", settings.SECRET_KEY)
+        secret = getattr(settings, "API_KEY_HMAC_SECRET", None) or settings.SECRET_KEY
         return hmac.new(
             secret.encode("utf-8"),
             raw_key.encode("utf-8"),
