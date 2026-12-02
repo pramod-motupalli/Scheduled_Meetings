@@ -9,6 +9,7 @@ let sdkConfig = {
   sessionToken: "",
   refreshSession: null,
   onClose: null,
+  portalContainer: null,
 };
 
 export function configureSdkApi({
@@ -19,6 +20,7 @@ export function configureSdkApi({
   sessionToken = "",
   refreshSession = sdkConfig.refreshSession,
   onClose = sdkConfig.onClose,
+  portalContainer = sdkConfig.portalContainer,
 } = {}) {
   const normalizedBase = apiBaseUrl ? apiBaseUrl.replace(/\/$/, "") : "";
   const normalizedWs = wsUrl ? wsUrl.replace(/\/$/, "") : "";
@@ -32,6 +34,7 @@ export function configureSdkApi({
     sessionToken,
     refreshSession,
     onClose,
+    portalContainer,
   };
   if (normalizedBase) {
     api.defaults.baseURL = normalizedBase;

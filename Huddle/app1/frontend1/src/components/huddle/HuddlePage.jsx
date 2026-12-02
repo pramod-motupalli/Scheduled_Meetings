@@ -5,7 +5,7 @@ import ScheduledMeetings from "./ScheduledMeetings";
 import MiniCalendar from "../calender/MiniCalendar";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
-import { Search, SlidersHorizontal, Check, Trash2, Video } from "lucide-react";
+import { SlidersHorizontal, Check, Trash2, Video } from "lucide-react";
 import TranscriptModal from "@/components/chat/TranscriptModal";
 import AISummaryCard from "@/components/chat/AISummaryCard";
 import {
@@ -31,7 +31,6 @@ export default function HuddlePage() {
   const [selectedMeetings, setSelectedMeetings] = useState(new Set());
   const [showTranscript, setShowTranscript] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
-  const [meetingId, setMeetingId] = useState("");
   const [dbMeetings, setDbMeetings] = useState([]);
 
   const location = useLocation();
@@ -80,56 +79,6 @@ export default function HuddlePage() {
     } catch (err) {
       console.error("Error deleting meetings", err);
       toast.error("Error deleting meetings");
-    }
-  };
-
-  const parseMeetingIdentifier = (input) => {
-    let path = input.trim();
-    if (path.includes("http://") || path.includes("https://")) {
-      try {
-        const url = new URL(path);
-        path = url.pathname;
-      } catch {
-        // Fallback to raw path
-      }
-    }
-    const parts = path.replace(/^\/|\/$/g, "").split("/");
-    if (parts.length > 0) {
-      return parts[parts.length - 1];
-    }
-    return null;
-  };
-
-  const handleJoinSession = async () => {
-    const input = meetingId.trim();
-
-    if (!input) {
-      toast.error("Please enter a meeting link or code");
-      return;
-    }
-
-    const identifier = parseMeetingIdentifier(input);
-
-    if (!identifier) {
-      toast.error("Invalid meeting link or code");
-      return;
-    }
-
-    try {
-      const res = await microserviceApi.get(
-        `/api/meeting/validate-lobby/${identifier}/`
-      );
-
-      if (res.status === 200 && res.data?.id) {
-        const company = res.data.company || "huddle";
-        const apiKey = res.data.api_key || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
-        navigate(`/${company}/a/${apiKey}/${res.data.id}`);
-      } else {
-        toast.error("Meeting not found or expired");
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Meeting not found or invalid link");
     }
   };
 
@@ -225,28 +174,6 @@ export default function HuddlePage() {
               Manage your workspace, active rooms, and upcoming sessions.
             </p>
           </header>
-
-          {/* Join by Meeting ID */}
-          <div className="flex flex-col sm:flex-row gap-2.5 mb-7">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <Input
-                value={meetingId}
-                onChange={(e) => setMeetingId(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleJoinSession();
-                }}
-                placeholder="Enter meeting link or code (e.g. 123-456-7)"
-                className="pl-10 border-slate-200 bg-[#F7F8FA]/60 focus:bg-white focus:border-[#162B66] focus:ring-3 focus:ring-[#162B66]/10 rounded-xl h-10 text-sm outline-none transition-all"
-              />
-            </div>
-            <Button
-              onClick={handleJoinSession}
-              className="bg-[#162B66] hover:bg-[#1E3A8A] text-white rounded-xl h-10 px-5 text-sm font-medium transition-colors cursor-pointer shadow-xs"
-            >
-              Join Session
-            </Button>
-          </div>
 
           {/* Tabs & Actions */}
           <div className="flex items-center justify-between mb-5 border-b border-slate-200/80">

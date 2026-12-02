@@ -27,7 +27,7 @@ function createShadowHost(targetEl, { fullHeight = false } = {}) {
   }
   shadow.appendChild(mountNode);
 
-  return { host, root: createRoot(mountNode) };
+  return { host, root: createRoot(mountNode), mountNode };
 }
 
 function decodeJwtExpMs(token) {
@@ -171,6 +171,7 @@ function createHuddleInstance(config = {}) {
 
   const unmount = () => {
     clearRefreshTimer();
+    configureSdkApi({ portalContainer: null });
     if (activeInstance) {
       activeInstance.root.unmount();
       activeInstance.host.remove();
@@ -211,7 +212,8 @@ function createHuddleInstance(config = {}) {
 
     unmount();
     const isInline = mode === "inline";
-    const { host, root } = createShadowHost(targetEl, { fullHeight: isInline });
+    const { host, root, mountNode } = createShadowHost(targetEl, { fullHeight: isInline });
+    configureSdkApi({ portalContainer: mountNode });
     activeInstance = { host, root };
 
     if (isInline) {

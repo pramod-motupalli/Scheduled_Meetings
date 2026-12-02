@@ -285,10 +285,33 @@ function AppRoutes() {
   );
 }
 
+const sdkToasterProps = {
+  position: "top-right",
+  containerStyle: {
+    position: "fixed",
+    zIndex: 2147483647,
+    inset: "16px",
+    pointerEvents: "none",
+  },
+  toastOptions: {
+    style: {
+      background: "#ffffff",
+      color: "#0f172a",
+      border: "1px solid rgba(15, 23, 42, 0.08)",
+      borderRadius: "12px",
+      padding: "10px 14px",
+      fontSize: "13px",
+      fontWeight: 500,
+      boxShadow:
+        "0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06)",
+    },
+  },
+};
+
 export function EmbeddedApp({ initialRoute = "/dashboard" }) {
   return (
     <>
-      <Toaster position="top-right" />
+      <Toaster {...sdkToasterProps} />
       <MemoryRouter initialEntries={[initialRoute]}>
         <AppRoutes />
       </MemoryRouter>

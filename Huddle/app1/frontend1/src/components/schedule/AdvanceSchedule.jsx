@@ -316,44 +316,27 @@ export default function AdvanceSchedule({
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent
                 className="
-   
-    w-[981px]
-    max-w-[95vw]
-
-    h-[953.19px]
-    max-h-[90vh]
-
+    w-[920px]
+    sm:max-w-[92vw]
+    max-h-[85vh]
     rounded-[20px]
-
     border
     border-gray-200
-    
-
-    pt-[32px]
-    pr-[32px]
-    pb-[48px]
-    pl-[32px]
-
-    gap-[32px]
-
+    p-6
+    gap-5
     bg-[#f7f7f7]
-
     opacity-100
-
     overflow-hidden
-
     shadow-2xl
-
     flex
     flex-col
-
-    [&>button]:top-6
-    [&>button]:right-6
-    [&>button]:w-[24px]
-    [&>button]:h-[24px]
-    [&>button]:rounded-5px]
+    [&>button]:top-5
+    [&>button]:right-5
+    [&>button]:w-7
+    [&>button]:h-7
+    [&>button]:rounded-md
     [&>button]:border
-    [&>button]:border-gray-400
+    [&>button]:border-gray-300
     [&>button]:text-gray-700
   "
             >
@@ -361,17 +344,11 @@ export default function AdvanceSchedule({
 
                 <div
                     className="
-    w-[915px]
-    h-[44px]
-
+    w-full
     flex
     items-center
-    justify-space-between
-
-    opacity-100
-    rotate-0
-
-    mx-auto
+    gap-3
+    shrink-0
   "
                 >
                     <div
@@ -443,28 +420,14 @@ export default function AdvanceSchedule({
 
                 <div
                     className="
-    w-[915px]
-max-w-full
-
-h-[795.19px]
-
-    gap-[24px]
-
-    opacity-100
-    rotate-0
-
+    w-full
+    flex-1
+    min-h-0
+    gap-6
     overflow-y-auto
-
-    mx-auto
-
     flex
     flex-col
-
-    px-5
-    md:px-3
-    pt-0
-    pb-0  
-    
+    px-1
   "
                 >
                     <div
