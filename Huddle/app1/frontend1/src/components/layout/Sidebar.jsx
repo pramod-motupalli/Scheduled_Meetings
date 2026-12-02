@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Redo2 } from "lucide-react";
+import { getCurrentUser } from "@/services/api";
 
 const navItems = [
   { image: "/LayoutDashboard.svg", label: "Dashboard" },
@@ -7,9 +8,10 @@ const navItems = [
 
 const getInitialUser = () => {
   const token = localStorage.getItem("token");
-  let email = localStorage.getItem("email") || "host@example.com";
-  let name = localStorage.getItem("name") || localStorage.getItem("username") || "Host User";
-  let role = "Host";
+  const currentUser = getCurrentUser();
+  let email = currentUser.email || "host@example.com";
+  let name = currentUser.name || "Host User";
+  let role = currentUser.role || "Host";
 
   if (token) {
     try {

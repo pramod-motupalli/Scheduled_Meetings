@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 
 // Helper to detect mobile devices
 const isMobileDevice = () => /Android|iPhone|iPad|iPod|WebOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-import { microserviceApi, getSdkConfig } from "../../services/api.js";
+import { microserviceApi, getSdkConfig, getCurrentUser } from "../../services/api.js";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { Room, RoomEvent, Track, VideoPresets } from "livekit-client";
@@ -186,8 +186,9 @@ const Meeting = () => {
     const [searchParams] = useSearchParams();
 
     // Load real logged in user state
-    const loggedInEmail = localStorage.getItem("email");
-    const loggedInName = localStorage.getItem("name") || localStorage.getItem("username");
+    const currentUser = getCurrentUser();
+    const loggedInEmail = currentUser.email;
+    const loggedInName = currentUser.name;
 
     const [userId, setUserId] = useState(loggedInEmail || (() => {
         if (typeof crypto !== "undefined" && crypto.randomUUID) {

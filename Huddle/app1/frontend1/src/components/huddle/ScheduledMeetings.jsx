@@ -8,7 +8,7 @@ import {
 import { Button } from "../ui/button";
 import toast from "react-hot-toast";
 import { Copy, Calendar, Users, RefreshCw, Trash2 } from "lucide-react";
-import { microserviceApi } from "../../services/api";
+import { microserviceApi, getCurrentUser } from "../../services/api";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 
@@ -23,7 +23,7 @@ export default function ScheduledMeetings({ refreshTrigger }) {
   const fetchMeetings = async () => {
     try {
       setLoading(true);
-      const email = localStorage.getItem("email");
+      const email = getCurrentUser().email;
       const params = {};
       if (email) {
         params["email"] = email;
@@ -54,7 +54,7 @@ export default function ScheduledMeetings({ refreshTrigger }) {
     let active = true;
     const load = async () => {
       try {
-        const email = localStorage.getItem("email");
+        const email = getCurrentUser().email;
         const params = {};
         if (email) {
           params["email"] = email;

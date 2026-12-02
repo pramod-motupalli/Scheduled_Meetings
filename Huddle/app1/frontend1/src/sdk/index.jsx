@@ -30,23 +30,43 @@ function createShadowHost(targetEl, { fullHeight = false } = {}) {
   return { host, root: createRoot(mountNode), mountNode };
 }
 
-function decodeJwtExpMs(token) {
+function decodeJwtPayload(token) {
   try {
     const parts = String(token || "").split(".");
     if (parts.length !== 3) return null;
     const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-    const payload = JSON.parse(atob(padded));
-    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
+    return JSON.parse(atob(padded));
   } catch {
     return null;
   }
+}
+
+function decodeJwtExpMs(token) {
+  const payload = decodeJwtPayload(token);
+  return payload && typeof payload.exp === "number" ? payload.exp * 1000 : null;
+}
+
+function decodeJwtUser(token) {
+  const payload = decodeJwtPayload(token);
+  if (!payload || !payload.email) return null;
+  return {
+    id: payload.user_id || payload.sub || "",
+    external_user_id: payload.external_user_id || "",
+    email: payload.email,
+    name: payload.name || payload.email.split("@")[0],
+    role: payload.role || "participant",
+  };
 }
 
 function createHuddleInstance(config = {}) {
   const {
     publicKey,
     sessionToken: initialToken,
+    user: initialUser = null,
+    sessionEndpoint = "",
+    sessionRequestInit = {},
+    getSession,
     apiBaseUrl = "",
     wsUrl = "",
     livekitUrl = "",
@@ -60,9 +80,11 @@ function createHuddleInstance(config = {}) {
   }
 
   let currentToken = initialToken || "";
+  let currentUser = initialUser || (currentToken ? decodeJwtUser(currentToken) : null);
   let activeInstance = null;
   let refreshTimerId = null;
   let pendingRefreshPromise = null;
+  let pendingBootstrapPromise = null;
 
   const clearRefreshTimer = () => {
     if (refreshTimerId !== null) {
@@ -71,14 +93,16 @@ function createHuddleInstance(config = {}) {
     }
   };
 
-  const applySessionToken = (token) => {
+  const applySessionToken = (token, user = currentUser) => {
     currentToken = token || "";
+    currentUser = user || (currentToken ? decodeJwtUser(currentToken) : null);
     configureSdkApi({
       apiBaseUrl,
       wsUrl,
       livekitUrl,
       publicKey,
       sessionToken: currentToken,
+      user: currentUser,
       refreshSession,
       onClose: () => {
         unmount();
@@ -88,6 +112,61 @@ function createHuddleInstance(config = {}) {
       },
     });
     scheduleProactiveRefresh(currentToken);
+  };
+
+  const bootstrapSession = async (options = {}) => {
+    if (pendingBootstrapPromise) {
+      return pendingBootstrapPromise;
+    }
+
+    pendingBootstrapPromise = (async () => {
+      let data = null;
+      const meetingCode = options.meetingCode || defaultMeetingCode || "";
+
+      if (typeof getSession === "function") {
+        data = await getSession({ meetingCode });
+      } else if (sessionEndpoint) {
+        const method = (sessionRequestInit.method || "POST").toUpperCase();
+        const headers = {
+          "Content-Type": "application/json",
+          ...(sessionRequestInit.headers || {}),
+        };
+        const init = {
+          credentials: "include",
+          ...sessionRequestInit,
+          method,
+          headers,
+        };
+        if (method !== "GET" && method !== "HEAD" && !init.body) {
+          init.body = JSON.stringify(meetingCode ? { meeting_code: meetingCode } : {});
+        }
+        const res = await fetch(sessionEndpoint, init);
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody.error || errBody.detail || `Session request failed (${res.status}).`);
+        }
+        data = await res.json();
+      } else {
+        throw new Error("Huddle SDK requires a sessionToken, sessionEndpoint, or getSession callback.");
+      }
+
+      const token =
+        typeof data === "string" ? data : data?.session_token || data?.sessionToken || "";
+      if (!token) {
+        throw new Error("Host session endpoint did not return a session_token.");
+      }
+
+      const user = (typeof data === "object" && data?.user) || decodeJwtUser(token);
+      applySessionToken(token, user);
+      if (typeof onEvent === "function") {
+        onEvent({ type: "authenticated", detail: { user: currentUser } });
+      }
+      return currentToken;
+    })().finally(() => {
+      pendingBootstrapPromise = null;
+    });
+
+    return pendingBootstrapPromise;
   };
 
   const refreshSession = async () => {
@@ -111,7 +190,7 @@ function createHuddleInstance(config = {}) {
           if (res.ok) {
             const data = await res.json();
             if (data?.session_token) {
-              applySessionToken(data.session_token);
+              applySessionToken(data.session_token, currentUser);
               if (typeof onEvent === "function") {
                 onEvent({ type: "tokenRefreshed", detail: { expiresIn: data.expires_in } });
               }
@@ -119,19 +198,23 @@ function createHuddleInstance(config = {}) {
             }
           }
         } catch {
-          // Fall through to host callback if available
+          // Fall through to host callback or bootstrap
         }
       }
 
       if (typeof refreshSessionToken === "function") {
         const hostToken = await refreshSessionToken();
         if (hostToken) {
-          applySessionToken(hostToken);
+          applySessionToken(hostToken, currentUser);
           if (typeof onEvent === "function") {
             onEvent({ type: "tokenRefreshed", detail: {} });
           }
           return hostToken;
         }
+      }
+
+      if (sessionEndpoint || typeof getSession === "function") {
+        return bootstrapSession();
       }
 
       throw new Error("Unable to refresh Huddle session token.");
@@ -161,12 +244,25 @@ function createHuddleInstance(config = {}) {
     }, delayMs);
   }
 
-  applySessionToken(currentToken);
+  applySessionToken(currentToken, currentUser);
 
-  const ensureToken = () => {
-    if (!currentToken) {
-      throw new Error("Huddle SDK requires a sessionToken minted by your backend.");
+  if (!currentToken && (sessionEndpoint || typeof getSession === "function")) {
+    bootstrapSession().catch(() => {
+      // Retried when ensureReady() is awaited by open/mount/API calls.
+    });
+  }
+
+  const ensureReady = async (options = {}) => {
+    if (currentToken) {
+      return currentToken;
     }
+    if (pendingBootstrapPromise) {
+      return pendingBootstrapPromise;
+    }
+    if (sessionEndpoint || typeof getSession === "function") {
+      return bootstrapSession(options);
+    }
+    throw new Error("Huddle SDK requires a sessionToken minted by your backend.");
   };
 
   const unmount = () => {
@@ -205,9 +301,9 @@ function createHuddleInstance(config = {}) {
     return `/lobby/${encodeURIComponent(meetingCode)}`;
   };
 
-  const renderApp = (targetEl, mode, options = {}) => {
-    ensureToken();
-    applySessionToken(currentToken);
+  const renderApp = async (targetEl, mode, options = {}) => {
+    await ensureReady(options);
+    applySessionToken(currentToken, currentUser);
     const initialRoute = resolveInitialRoute(options);
 
     unmount();
@@ -289,7 +385,7 @@ function createHuddleInstance(config = {}) {
   };
 
   const sdkFetch = async (path, init = {}) => {
-    ensureToken();
+    await ensureReady();
     const base = apiBaseUrl.replace(/\/$/, "");
     const doFetch = (token) =>
       fetch(`${base}${path}`, {
@@ -321,7 +417,7 @@ function createHuddleInstance(config = {}) {
     description = "",
     isWaitingRoomEnabled = false,
   } = {}) => {
-    ensureToken();
+    await ensureReady();
     if (!title || !datetime) {
       throw new Error("title and datetime are required to schedule an interview.");
     }
@@ -360,13 +456,13 @@ function createHuddleInstance(config = {}) {
 
   return {
     open(options = {}) {
-      renderScreen(document.body, "modal", options);
+      return renderScreen(document.body, "modal", options);
     },
     openSchedule(options = {}) {
-      renderScreen(document.body, "modal", { ...options, view: "schedule" });
+      return renderScreen(document.body, "modal", { ...options, view: "schedule" });
     },
     openApp(options = {}) {
-      renderScreen(document.body, "modal", { ...options, view: "app" });
+      return renderScreen(document.body, "modal", { ...options, view: "app" });
     },
     mount(selectorOrEl, options = {}) {
       const el =
@@ -376,7 +472,7 @@ function createHuddleInstance(config = {}) {
       if (!el) {
         throw new Error("Huddle.mount target element not found.");
       }
-      renderScreen(el, "inline", options);
+      return renderScreen(el, "inline", options);
     },
     mountApp(selectorOrEl, options = {}) {
       const el =
@@ -386,14 +482,16 @@ function createHuddleInstance(config = {}) {
       if (!el) {
         throw new Error("Huddle.mountApp target element not found.");
       }
-      renderScreen(el, "inline", { ...options, view: "app" });
+      return renderScreen(el, "inline", { ...options, view: "app" });
     },
+    ready: ensureReady,
+    getUser: () => currentUser,
     scheduleInterview,
     scheduleMeeting: scheduleInterview,
     listMeetings,
     refreshSession,
-    setSessionToken(token) {
-      applySessionToken(token);
+    setSessionToken(token, user) {
+      applySessionToken(token, user);
     },
     destroy: unmount,
   };

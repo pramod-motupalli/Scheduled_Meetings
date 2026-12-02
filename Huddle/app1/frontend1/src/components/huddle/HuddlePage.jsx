@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { microserviceApi } from "@/services/api";
+import { microserviceApi, getCurrentUser } from "@/services/api";
 
 const TABS = ["Ongoing", "Scheduled", "Completed"];
 
@@ -85,7 +85,7 @@ export default function HuddlePage() {
   useEffect(() => {
     const fetchDbMeetings = async () => {
       try {
-        const email = localStorage.getItem("email");
+        const email = getCurrentUser().email;
         const params = {};
         if (email) {
           params["email"] = email;
@@ -109,7 +109,7 @@ export default function HuddlePage() {
 
   const ongoingDbSessions = dbMeetings
     .filter((m) => {
-      const userEmail = localStorage.getItem("email");
+      const userEmail = getCurrentUser().email;
       const cutoff = sessionStorage.getItem("instant_meeting_cutoff");
 
       const isInstant = m.title === "Instant Huddle";

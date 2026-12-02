@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import api, { microserviceApi } from "../../services/api";
+import api, { microserviceApi, getCurrentUser } from "../../services/api";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -223,8 +223,9 @@ export default function AdvanceSchedule({
             setLoading(true);
             const token = localStorage.getItem("token");
 
-            let userEmail = localStorage.getItem("email") || "host@example.com";
-            let userName = localStorage.getItem("name") || "Host User";
+            const currentUser = getCurrentUser();
+            let userEmail = currentUser.email || "host@example.com";
+            let userName = currentUser.name || "Host User";
 
             // Fetch user details from the access token if available
             if (token) {

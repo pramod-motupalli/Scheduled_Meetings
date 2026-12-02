@@ -9,7 +9,7 @@ import {
 import { Video, Plus, Calendar, Zap, Copy, Share2, ExternalLink, Mail, Check } from "lucide-react";
 import AdvanceSchedule from "@/components/schedule/AdvanceSchedule";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { microserviceApi } from "@/services/api";
+import { microserviceApi, getCurrentUser } from "@/services/api";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
@@ -34,8 +34,9 @@ export default function CreateHuddle({ onAddSession, onCancelSession }) {
       const token = localStorage.getItem("token");
       const apiKey = import.meta.env.VITE_X_API_KEY || sessionStorage.getItem("api_key") || localStorage.getItem("api_key") || "";
 
-      let userEmail = localStorage.getItem("email") || "host@example.com";
-      let userName = localStorage.getItem("name") || "Host User";
+      const currentUser = getCurrentUser();
+      let userEmail = currentUser.email || "host@example.com";
+      let userName = currentUser.name || "Host User";
 
       if (token) {
         try {

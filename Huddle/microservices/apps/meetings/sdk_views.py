@@ -71,7 +71,7 @@ class SdkSessionView(APIView):
         if meeting_code:
             meeting = get_meeting_by_identifier(meeting_code)
             if meeting and meeting.product_id == product.id:
-                MeetingParticipant.objects.get_or_create(
+                MeetingParticipant.objects.update_or_create(
                     meeting=meeting,
                     user=user,
                     defaults={

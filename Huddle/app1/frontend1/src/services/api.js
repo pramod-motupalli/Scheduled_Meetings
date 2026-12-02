@@ -7,6 +7,7 @@ let sdkConfig = {
   livekitUrl: "",
   publicKey: "",
   sessionToken: "",
+  user: null,
   refreshSession: null,
   onClose: null,
   portalContainer: null,
@@ -18,6 +19,7 @@ export function configureSdkApi({
   livekitUrl = "",
   publicKey = "",
   sessionToken = "",
+  user = sdkConfig.user,
   refreshSession = sdkConfig.refreshSession,
   onClose = sdkConfig.onClose,
   portalContainer = sdkConfig.portalContainer,
@@ -32,6 +34,7 @@ export function configureSdkApi({
     livekitUrl: normalizedLk,
     publicKey,
     sessionToken,
+    user: user || null,
     refreshSession,
     onClose,
     portalContainer,
@@ -44,6 +47,23 @@ export function configureSdkApi({
 
 export function getSdkConfig() {
   return sdkConfig;
+}
+
+export function getCurrentUser() {
+  if (sdkConfig.enabled && sdkConfig.user) {
+    return {
+      id: sdkConfig.user.id || sdkConfig.user.external_user_id || "",
+      email: sdkConfig.user.email || "",
+      name: sdkConfig.user.name || "",
+      role: sdkConfig.user.role || "participant",
+    };
+  }
+  return {
+    id: localStorage.getItem("user_id") || "",
+    email: localStorage.getItem("email") || "",
+    name: localStorage.getItem("name") || localStorage.getItem("username") || "",
+    role: localStorage.getItem("role") || "",
+  };
 }
 
 const api = axios.create({

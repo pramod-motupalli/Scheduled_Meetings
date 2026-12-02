@@ -13,7 +13,7 @@ import {
     AlertCircle,
     Camera,
 } from "lucide-react";
-import { microserviceApi, getSdkConfig } from "@/services/api";
+import { microserviceApi, getSdkConfig, getCurrentUser } from "@/services/api";
 import placeholderImg from "../assets/placeholder.png";
 import toast from "react-hot-toast";
 
@@ -274,10 +274,8 @@ export default function MeetingLobby() {
     // -----------------------------------------------------------------
     // 5. VALIDATE MEETING LINK
     // -----------------------------------------------------------------
-    const loggedInName =
-        localStorage.getItem("name") ||
-        localStorage.getItem("username") ||
-        "User";
+    const currentUser = getCurrentUser();
+    const loggedInName = currentUser.name || "User";
 
     const isMicroserviceAuth =
         sessionStorage.getItem("microservice_authenticated") === "true";
@@ -318,8 +316,8 @@ export default function MeetingLobby() {
         validateMeeting();
     }, [company, api_key, meeting_id, actualMeetingId, letter, isMicroserviceAuth]);
 
-    const loggedInEmail = localStorage.getItem("email");
-    const isLoggedIn = !!localStorage.getItem("token");
+    const loggedInEmail = currentUser.email;
+    const isLoggedIn = Boolean(localStorage.getItem("token") || (getSdkConfig().enabled && getSdkConfig().sessionToken));
     const isHost =
         isLoggedIn &&
         meetingDetails &&
