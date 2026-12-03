@@ -641,7 +641,7 @@ const Footer = ({
 
             {/* KICK PARTICIPANT DIALOG MODAL */}
             <Dialog open={isKickDialogOpen} onOpenChange={setIsKickDialogOpen}>
-                <DialogContent className="w-[92vw] sm:max-w-md p-6 bg-white border border-slate-200/90 rounded-3xl shadow-2xl z-[99999] text-slate-800">
+                <DialogContent className="w-[92vw] sm:max-w-md p-6 bg-white border border-slate-200/90 rounded-3xl shadow-2xl text-slate-800">
                     <DialogHeader>
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
