@@ -281,16 +281,22 @@ export default function AdvanceSchedule({
                     // Clipboard write may be blocked in non-HTTPS contexts
                 }
 
-                onAddSession({
-                    title,
-                    description,
-                    startDate,
-                    startTime,
-                    endTime,
-                    participants: attendeesList.length,
-                    link: fullLink,
-                    meeting_id: data.meeting_id,
-                });
+                if (typeof onAddSession === "function") {
+                    try {
+                        onAddSession({
+                            title,
+                            description,
+                            startDate,
+                            startTime,
+                            endTime,
+                            participants: attendeesList.length,
+                            link: fullLink,
+                            meeting_id: data.meeting_id,
+                        });
+                    } catch (cbErr) {
+                        console.warn("[AdvanceSchedule] onAddSession callback error:", cbErr);
+                    }
+                }
 
                 setOpen(false);
                 // Reset form
@@ -426,6 +432,7 @@ export default function AdvanceSchedule({
     min-h-0
     gap-6
     overflow-y-auto
+    overscroll-contain
     flex
     flex-col
     px-1
