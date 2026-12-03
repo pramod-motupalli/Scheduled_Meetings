@@ -9,7 +9,11 @@ from rest_framework.views import APIView
 
 from backend.jwt_utils import mint_sdk_session_token
 from .livekit_utils import generate_join_token
-from .MeetingViews import generate_meeting_code, get_meeting_by_identifier
+from .MeetingViews import (
+    generate_meeting_code,
+    get_meeting_by_identifier,
+    is_user_invited_to_scheduled_meeting,
+)
 from .models import Meeting, MeetingParticipant, User
 from .permissions import HasPublicAPIKey, HasSecretAPIKey
 from .tasks import send_meeting_invitation_email
@@ -150,6 +154,11 @@ class SdkMeetingJoinView(APIView):
             )
 
         user = _resolve_sdk_user(product, request.user)
+        if not is_user_invited_to_scheduled_meeting(meeting, user.email):
+            return Response(
+                {"error": "You are not invited to this scheduled meeting."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         participant, _ = MeetingParticipant.objects.get_or_create(
             meeting=meeting,
             user=user,

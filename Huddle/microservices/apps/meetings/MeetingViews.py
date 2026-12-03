@@ -35,6 +35,22 @@ from .livekit_utils import (
 )
 
 
+def resolve_frontend_base_url(request, product=None):
+    """Return the host app's origin when available, falling back to product.allowed_origins or settings.FRONTEND_URL."""
+    origin = (request.META.get("HTTP_ORIGIN") or "").strip().rstrip("/")
+    allowed = [
+        o.strip().rstrip("/")
+        for o in (getattr(product, "allowed_origins", None) or [])
+        if isinstance(o, str) and o.strip()
+    ]
+    if origin and origin.startswith(("http://", "https://")):
+        if not allowed or origin in allowed:
+            return origin
+    if allowed:
+        return allowed[0]
+    return (getattr(settings, "FRONTEND_URL", "") or "").strip().rstrip("/")
+
+
 def build_meeting_path(meeting, api_key=None):
     """
     Return a canonical frontend-relative meeting path.
@@ -70,6 +86,24 @@ def generate_meeting_code():
             return code
 
 
+def is_user_invited_to_scheduled_meeting(meeting, user_email):
+    """
+    For scheduled meetings (scheduled_start is set or status == 'scheduled'),
+    only the creator or an invited participant (by email) may enter.
+    Instant meetings remain open to anyone with the link.
+    """
+    is_scheduled = bool(getattr(meeting, "scheduled_start", None)) or meeting.status == "scheduled"
+    if not is_scheduled:
+        return True
+    normalized_email = (user_email or "").strip().lower()
+    if not normalized_email:
+        return False
+    creator_email = (getattr(getattr(meeting, "created_by_user", None), "email", "") or "").strip().lower()
+    if creator_email and creator_email == normalized_email:
+        return True
+    return meeting.participants.filter(user__email__iexact=normalized_email).exists()
+
+
 class ValidateMeetingView(APIView):
     permission_classes = [HasAPIKey]
 
@@ -84,6 +118,12 @@ class ValidateMeetingView(APIView):
             return Response(
                 {"error": "This meeting has ended and cannot be joined again"},
                 status=status.HTTP_400_BAD_REQUEST
+            )
+        user_email = getattr(request.user, "email", None) if getattr(request.user, "is_authenticated", False) else None
+        if user_email and not is_user_invited_to_scheduled_meeting(meeting, user_email):
+            return Response(
+                {"error": "You are not invited to this scheduled meeting."},
+                status=status.HTTP_403_FORBIDDEN,
             )
         participants = [
             p.user.email
@@ -267,8 +307,8 @@ class ScheduleMeetingView(APIView):
         # Canonical frontend-relative meeting path
         meeting_path = build_meeting_path(meeting, api_key=raw_api_key)
 
-        # Full meeting link used in emails
-        meeting_link = f"{settings.FRONTEND_URL}{meeting_path}"
+        # Full meeting link used in emails & response (uses host app origin)
+        meeting_link = f"{resolve_frontend_base_url(request, product)}{meeting_path}"
 
         # Send Email Invitations (Clean Format)
         if participant_emails:
@@ -641,6 +681,11 @@ class LiveKitTokenView(APIView):
             return Response({"error": "This meeting has ended and cannot be joined again"}, status=status.HTTP_400_BAD_REQUEST)
 
         email = request.user.email
+        if not is_user_invited_to_scheduled_meeting(meeting, email):
+            return Response(
+                {"error": "You are not invited to this scheduled meeting."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         user = get_user_by_identifier(meeting.product, user_id, name=name, email=email)
 
         if meeting.created_by_user.email.lower() == email.lower():
@@ -990,7 +1035,7 @@ class InviteParticipantView(APIView):
         #    derives the random letter deterministically via MD5(meeting.id) so this
         #    path is identical to the one returned when the meeting was created.
         meeting_path = build_meeting_path(meeting, api_key=raw_api_key)
-        meeting_link = f"{settings.FRONTEND_URL}{meeting_path}"
+        meeting_link = f"{resolve_frontend_base_url(request, product)}{meeting_path}"
 
         # 5. Send email instantly
         subject = f"Meeting Invitation: {meeting.title}"
