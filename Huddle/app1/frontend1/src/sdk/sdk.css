@@ -19,26 +19,44 @@
 }
 
 /* Ensure thin hover-only scrollbars apply inside Shadow DOM */
-*::-webkit-scrollbar {
+div::-webkit-scrollbar,
+main::-webkit-scrollbar,
+aside::-webkit-scrollbar,
+section::-webkit-scrollbar,
+ul::-webkit-scrollbar {
   width: 4px;
   height: 4px;
 }
 
-*::-webkit-scrollbar-track {
+div::-webkit-scrollbar-track,
+main::-webkit-scrollbar-track,
+aside::-webkit-scrollbar-track,
+section::-webkit-scrollbar-track,
+ul::-webkit-scrollbar-track {
   background: transparent;
 }
 
-*::-webkit-scrollbar-thumb {
+div::-webkit-scrollbar-thumb,
+main::-webkit-scrollbar-thumb,
+aside::-webkit-scrollbar-thumb,
+section::-webkit-scrollbar-thumb,
+ul::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 9999px;
 }
 
+div:hover::-webkit-scrollbar-thumb,
 main:hover::-webkit-scrollbar-thumb,
 aside:hover::-webkit-scrollbar-thumb,
-div:hover::-webkit-scrollbar-thumb {
+section:hover::-webkit-scrollbar-thumb,
+ul:hover::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.2);
 }
 
-*::-webkit-scrollbar-thumb:hover {
+div::-webkit-scrollbar-thumb:hover,
+main::-webkit-scrollbar-thumb:hover,
+aside::-webkit-scrollbar-thumb:hover,
+section::-webkit-scrollbar-thumb:hover,
+ul::-webkit-scrollbar-thumb:hover {
   background: rgba(15, 23, 42, 0.38);
 }
