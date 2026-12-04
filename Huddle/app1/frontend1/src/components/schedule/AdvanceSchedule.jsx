@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import api, { microserviceApi, getCurrentUser } from "../../services/api";
+import { microserviceApi, getCurrentUser } from "../../services/api";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,13 +37,14 @@ export default function AdvanceSchedule({
     // ✅ NEW CHECKBOX STATES
     const [allDay, setAllDay] = useState(false);
     const [neverEnds, setNeverEnds] = useState(true);
+    const [endRecurrenceCount, setEndRecurrenceCount] = useState(10);
+    const [endRecurrenceUnit, setEndRecurrenceUnit] = useState("Weeks");
 
     const [selectedDays, setSelectedDays] = useState([0, 1, 2, 3, 4]);
 
     const [recurrenceType, setRecurrenceType] = useState("Never");
 
     const [attendeesList, setAttendeesList] = useState([]);
-    const [availableUsers, setAvailableUsers] = useState([]);
     const [newEmail, setNewEmail] = useState("");
     const [attendeeError, setAttendeeError] = useState("");
     const [errors, setErrors] = useState({});
@@ -65,20 +66,6 @@ export default function AdvanceSchedule({
             today.getDate() === selected.getDate()
         );
     };
-
-    useEffect(() => {
-        const fetchUsers = async () => {
-            try {
-                const response = await api.get("/api/auth/users/");
-                if (response.data) {
-                    setAvailableUsers(response.data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch users", error);
-            }
-        };
-        fetchUsers();
-    }, []);
 
     const handleAddAttendee = () => {
         setAttendeeError("");
@@ -112,12 +99,7 @@ export default function AdvanceSchedule({
         }
 
         const addedAttendees = newEmailsToAdd.map((emailStr) => {
-            const matchedUser = availableUsers.find(
-                (u) => u.email.toLowerCase() === emailStr.toLowerCase(),
-            );
-            const namePart = matchedUser
-                ? matchedUser.name || matchedUser.username
-                : emailStr.split("@")[0];
+            const namePart = emailStr.split("@")[0];
             const capitalizedName =
                 namePart.charAt(0).toUpperCase() + namePart.slice(1);
             return { name: capitalizedName, email: emailStr };
@@ -162,48 +144,52 @@ export default function AdvanceSchedule({
                 newErrors.startDate = "Past dates are not allowed";
             }
 
-            // TIME LOGIC
-            const now = new Date();
-            const currentTime = now.toTimeString().slice(0, 5);
+            // TIME LOGIC (skip time-of-day checks when All Day is enabled)
+            if (!allDay) {
+                const currentNow = new Date();
+                const currentHhMm = currentNow.toTimeString().slice(0, 5);
 
-            const [startHour, startMin] = startTime.split(":").map(Number);
-            const [endHour, endMin] = endTime.split(":").map(Number);
-            const [currentHour, currentMin] = currentTime.split(":").map(Number);
+                const [startHour, startMin] = startTime.split(":").map(Number);
+                const [endHour, endMin] = endTime.split(":").map(Number);
+                const [currentHour, currentMin] = currentHhMm.split(":").map(Number);
 
-            const startMinutes = startHour * 60 + startMin;
-            const endMinutes = endHour * 60 + endMin;
-            const currentMinutes = currentHour * 60 + currentMin;
+                const startMinutes = startHour * 60 + startMin;
+                const endMinutes = endHour * 60 + endMin;
+                const currentMinutes = currentHour * 60 + currentMin;
 
-            const isToday =
-                selectedDate.getTime() === today.getTime();
+                const isToday =
+                    selectedDate.getTime() === today.getTime();
 
-            if (isToday) {
-                if (startMinutes < currentMinutes) {
-                    newErrors.startTime =
-                        "Start time cannot be in the past";
-                    toast.error("Start time is in the past");
+                if (isToday) {
+                    if (startMinutes < currentMinutes) {
+                        newErrors.startTime =
+                            "Start time cannot be in the past";
+                        toast.error("Start time is in the past");
+                    }
+
+                    if (endMinutes < currentMinutes) {
+                        newErrors.endTime =
+                            "End time cannot be in the past";
+                    }
                 }
 
-                if (endMinutes < currentMinutes) {
+                // GLOBAL RULE
+                if (startMinutes >= endMinutes) {
                     newErrors.endTime =
-                        "End time cannot be in the past";
+                        "End time must be greater than start time";
                 }
-            }
-
-            // GLOBAL RULE
-            if (startMinutes >= endMinutes) {
-                newErrors.endTime =
-                    "End time must be greater than start time";
             }
         }
 
         // TIME REQUIRED CHECK
-        if (!startTime) {
-            newErrors.startTime = "Start time is required";
-        }
+        if (!allDay) {
+            if (!startTime) {
+                newErrors.startTime = "Start time is required";
+            }
 
-        if (!endTime) {
-            newErrors.endTime = "End time is required";
+            if (!endTime) {
+                newErrors.endTime = "End time is required";
+            }
         }
 
 
@@ -245,23 +231,38 @@ export default function AdvanceSchedule({
 
             const participant_emails = attendeesList.map((a) => a.email);
             const dateStr = startDate ? format(startDate, "yyyy-MM-dd") : "";
-            const datetime = `${dateStr}T${startTime}`;
-            const endDatetime = `${dateStr}T${endTime}`;
+            const effectiveStartTime = allDay ? "00:00" : startTime;
+            const effectiveEndTime = allDay ? "23:59" : endTime;
+            const datetime = new Date(`${dateStr}T${effectiveStartTime}`).toISOString();
+            const endDatetime = new Date(`${dateStr}T${effectiveEndTime}`).toISOString();
+
+            const payload = {
+                email: userEmail,
+                name: userName,
+                title,
+                description,
+                datetime,
+                end_datetime: endDatetime,
+                all_day: allDay,
+                participant_emails,
+            };
+
+            if (recurrenceType !== "Never") {
+                payload.recurrence = {
+                    type: recurrenceType,
+                    days: recurrenceType === "Every Week" ? selectedDays : undefined,
+                    never_ends: neverEnds,
+                    end_after_count: neverEnds ? null : Number(endRecurrenceCount) || 1,
+                    end_after_unit: neverEnds ? null : endRecurrenceUnit,
+                };
+            }
 
             let response;
             let data;
             try {
                 // X-Api-Key is automatically attached by microserviceApi interceptor
 
-                response = await microserviceApi.post("/api/meeting/schedule/", {
-                    email: userEmail,
-                    name: userName,
-                    title,
-                    description,
-                    datetime,
-                    end_datetime: endDatetime,
-                    participant_emails,
-                });
+                response = await microserviceApi.post("/api/meeting/schedule/", payload);
                 data = response.data;
             } catch (err) {
                 console.error("[AdvanceSchedule] API Error:", err);
@@ -305,6 +306,16 @@ export default function AdvanceSchedule({
                 setStartDate(null);
                 setStartTime("09:00");
                 setEndTime("10:00");
+                setAllDay(false);
+                setRecurrenceType("Never");
+                setNeverEnds(true);
+                setEndRecurrenceCount(10);
+                setEndRecurrenceUnit("Weeks");
+                setSelectedDays([0, 1, 2, 3, 4]);
+                setAttendeesList([]);
+                setNewEmail("");
+                setAttendeeError("");
+                setErrors({});
             } else {
                 console.error("[AdvanceSchedule] API error response:", data);
                 toast.error(
@@ -376,48 +387,11 @@ export default function AdvanceSchedule({
                         />
                     </div>
 
-                    <div
-                        className="
-    w-fit
-    h-[44px]
-
-    opacity-100
-    rotate-0
-  "
-                    >
-                        <h1
-                            className="
-      text-[20px]
-      w-[272.7px]
-      h-[28px]
-
-      font-bold
-
-      text-[#0f172a]
-
-      whitespace-nowrap
-
-      leading-[44px]
-      pl-2
-      -mt-2
-    "
-                        >
+                    <div className="min-w-0">
+                        <h1 className="text-[20px] font-bold text-[#0f172a] leading-tight">
                             Schedule Advanced Session
                         </h1>
-
-                        <p
-                            className="
-      text-[12px]
-      w-[272.7px]
-      h-[16px]
-
-      text-gray-500
-
-      mt-1
-      pl-3
-      
-    "
-                        >
+                        <p className="text-[12px] text-gray-500 mt-0.5">
                             Set up complex recurring meetings
                         </p>
                     </div>
@@ -578,7 +552,7 @@ export default function AdvanceSchedule({
                                         <Button
                                             variant={"outline"}
                                             className={cn(
-                                                "w-full h-12 rounded-xl bg-[#eef2f7] hover:bg-[#eef2f7] border border-gray-200 text-base px-4 justify-start text-left font-normal hover:text-[#0f172a] text-[#0f172a]",
+                                                "w-full h-12 rounded-xl bg-[#eef2f7] hover:bg-[#eef2f7] border border-gray-200 text-base px-4 justify-start text-left font-normal hover:text-[#0f172a] text-[#0f172a] cursor-pointer",
                                                 !startDate && "text-gray-500"
                                             )}
                                         >
@@ -725,24 +699,17 @@ export default function AdvanceSchedule({
 
                             {/* ALL DAY CHECKBOX */}
 
-                            <div className="flex items-center gap-2 -mt-3">
+                            <label className="flex items-center gap-2 -mt-2 cursor-pointer w-fit select-none">
                                 <input
                                     type="checkbox"
                                     checked={allDay}
                                     onChange={() => setAllDay(!allDay)}
-                                    className="
-                   
-                    w-4
-                    h-4
-
-                    accent-[#0b2a7a]
-                  "
+                                    className="w-4 h-4 accent-[#162B66] cursor-pointer"
                                 />
-
-                                <label className="text-sm text-gray-700">
+                                <span className="text-sm text-gray-700">
                                     All Day
-                                </label>
-                            </div>
+                                </span>
+                            </label>
 
                             {/* RECURRENCE */}
 
@@ -786,7 +753,7 @@ export default function AdvanceSchedule({
                             {recurrenceType !== "Never" && (
                                 <>
                                     {/* DAYS */}
-
+                                    {recurrenceType === "Every Week" && (
                                     <div className="space-y-3">
                                         <label
                                             className="
@@ -817,6 +784,7 @@ export default function AdvanceSchedule({
                                             {WEEKDAYS.map((day, i) => (
                                                 <button
                                                     key={i}
+                                                    type="button"
                                                     onClick={() => toggleDay(i)}
                                                     className={`
                             w-10
@@ -828,10 +796,11 @@ export default function AdvanceSchedule({
                             font-semibold
 
                             transition-all
+                            cursor-pointer
 
                             ${selectedDays.includes(i)
-                                                            ? "bg-[#0b2a7a] text-white"
-                                                            : "bg-white border border-gray-300 text-gray-500"
+                                                            ? "bg-[#162B66] text-white"
+                                                            : "bg-white border border-gray-300 text-gray-500 hover:bg-slate-50"
                                                         }
                           `}
                                                 >
@@ -840,16 +809,18 @@ export default function AdvanceSchedule({
                                             ))}
                                         </div>
                                     </div>
+                                    )}
                                     {/* END RECURRENCE AFTER */}
-                                    <div className="mt-8">
+                                    <div className="mt-4">
                                         <label
                                             className="
                         block
-                        text-[14px]
+                        text-xs
+                        md:text-sm
                         font-semibold
                         tracking-[2px]
                         uppercase
-                        text-[#64748b]
+                        text-gray-500
                         mb-2
                       "
                                         >
@@ -860,7 +831,10 @@ export default function AdvanceSchedule({
                                             {/* Number Box */}
                                             <input
                                                 type="number"
-                                                defaultValue={10}
+                                                min={1}
+                                                value={endRecurrenceCount}
+                                                disabled={neverEnds}
+                                                onChange={(e) => setEndRecurrenceCount(Math.max(1, Number(e.target.value) || 1))}
                                                 className="
                           w-[96px]
                           h-[42px]
@@ -872,12 +846,18 @@ export default function AdvanceSchedule({
                           text-[16px]
                           text-[#0f172a]
                           outline-none
+                          disabled:opacity-50
+                          disabled:cursor-not-allowed
                         "
                                             />
 
                                             {/* Dropdown */}
-                                            <Select defaultValue="Weeks">
-                                                <SelectTrigger className="w-[110px] h-[42px] rounded-[12px] border border-[#d9e0ea] bg-[#eef2f6] px-3 text-[16px] text-[#0f172a] outline-none">
+                                            <Select
+                                                value={endRecurrenceUnit}
+                                                onValueChange={setEndRecurrenceUnit}
+                                                disabled={neverEnds}
+                                            >
+                                                <SelectTrigger className="w-[110px] h-[42px] rounded-[12px] border border-[#d9e0ea] bg-[#eef2f6] px-3 text-[16px] text-[#0f172a] outline-none disabled:opacity-50">
                                                     <SelectValue placeholder="Weeks" />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -888,88 +868,29 @@ export default function AdvanceSchedule({
                                             </Select>
 
                                             {/* Text */}
-                                            <span className="text-[16px] text-[#64748b]">
+                                            <span className="text-[15px] text-[#64748b]">
                                                 occurrences
                                             </span>
                                         </div>
 
                                         {/* Never Checkbox */}
-                                        <div className="flex items-center gap-2 mt-3">
+                                        <label className="flex items-center gap-2 mt-3 cursor-pointer w-fit select-none">
                                             <input
                                                 type="checkbox"
                                                 checked={neverEnds}
                                                 onChange={() =>
                                                     setNeverEnds(!neverEnds)
                                                 }
-                                                className="w-5 h-5 rounded border-[#cbd5e1]"
+                                                className="w-4 h-4 rounded border-[#cbd5e1] accent-[#162B66] cursor-pointer"
                                             />
 
-                                            <span className="text-[16px] text-[#64748b]">
+                                            <span className="text-sm text-[#64748b]">
                                                 Never
                                             </span>
-                                        </div>
+                                        </label>
                                     </div>
                                 </>
                             )}
-
-                            {/* BUTTONS */}
-
-                            <div
-                                className="
-                  flex
-
-                  flex-col
-                  sm:flex-row
-
-                  gap-4
-
-                  pt-4
-                "
-                            >
-                                <Button
-                                    variant="outline"
-                                    onClick={() => {
-                                        setOpen(false);
-                                        onCancelSession();
-                                    }}
-                                    className="
-                    h-12
-
-                    w-full
-                    sm:w-[150px]
-
-                    rounded-xl
-
-                    text-base
-
-                    bg-white
-                  "
-                                >
-                                    Cancel
-                                </Button>
-
-                                <Button
-                                    onClick={handleScheduleMeeting}
-                                    disabled={loading}
-                                    className="
-                    bg-[#002266]
-                    hover:bg-[#09205e]
-
-                    text-white
-
-                    h-12
-
-                    w-full
-                    sm:w-[190px]
-
-                    rounded-xl
-
-                    text-base
-                  "
-                                >
-                                    {loading ? "Scheduling..." : "Schedule Now"}
-                                </Button>
-                            </div>
 
                             {meetingLink && (
                                 <div
@@ -1016,7 +937,7 @@ export default function AdvanceSchedule({
                         <div className="space-y-5">
                             {/* INVITE */}
                             <div className="space-y-2">
-                                <label className="text-xs md:text-sm tracking-[2px] font-bold text-gray-505 text-gray-500 uppercase mb-2 block">
+                                <label className="text-xs md:text-sm tracking-[2px] font-bold text-gray-500 uppercase mb-2 block">
                                     Add People To Invite
                                 </label>
                                 <div className="flex gap-2">
@@ -1025,22 +946,20 @@ export default function AdvanceSchedule({
                                             type="text"
                                             value={newEmail}
                                             onChange={(e) => setNewEmail(e.target.value)}
-                                            list="available-users-list"
+                                            onKeyDown={(e) => {
+                                                if (e.key === "Enter") {
+                                                    e.preventDefault();
+                                                    handleAddAttendee();
+                                                }
+                                            }}
                                             placeholder="Invite emails (separated by commas)..."
                                             className="w-full h-12 rounded-xl bg-[#eef2f7] border border-gray-200 text-base px-4 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all duration-200 text-[#0f172a]"
                                         />
-                                        <datalist id="available-users-list">
-                                            {availableUsers.map((u, i) => (
-                                                <option key={i} value={u.email}>
-                                                    {u.name || u.username} ({u.email})
-                                                </option>
-                                            ))}
-                                        </datalist>
                                     </div>
                                     <Button
                                         type="button"
                                         onClick={handleAddAttendee}
-                                        className="h-12 bg-[#0b2a7a] hover:bg-[#081e59] text-white px-5 rounded-xl font-semibold cursor-pointer transition-all active:scale-95 shadow-sm"
+                                        className="h-12 bg-[#162B66] hover:bg-[#1E3A8A] text-white px-5 rounded-xl font-semibold cursor-pointer transition-all active:scale-95 shadow-sm"
                                     >
                                         Add
                                     </Button>
@@ -1053,6 +972,11 @@ export default function AdvanceSchedule({
                             </div>
 
                             {/* ATTENDEE LIST */}
+                            {attendeesList.length === 0 ? (
+                                <div className="border border-dashed border-gray-200 rounded-2xl p-6 text-center text-xs text-gray-400 bg-white/60">
+                                    No participants added yet. Enter an email above and click Add.
+                                </div>
+                            ) : (
                             <div className="border border-gray-100 rounded-2xl overflow-y-auto max-h-[300px] bg-white divide-y divide-gray-100 shadow-inner">
                                 {attendeesList.map((attendee, index) => (
                                     <div
@@ -1063,7 +987,7 @@ export default function AdvanceSchedule({
                                             <img
                                                 src={`https://i.pravatar.cc/100?u=${attendee.email}`}
                                                 alt=""
-                                                className="w-10 h-10 rounded-full border border-gray-250 border-gray-200 object-cover"
+                                                className="w-10 h-10 rounded-full border border-gray-200 object-cover"
                                             />
                                             <div>
                                                 <h3 className="text-sm font-semibold text-gray-800">
@@ -1102,8 +1026,33 @@ export default function AdvanceSchedule({
                                     </div>
                                 ))}
                             </div>
+                            )}
                         </div>
                     </div>
+                </div>
+
+                {/* FOOTER */}
+                <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-gray-200 shrink-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                            setOpen(false);
+                            onCancelSession?.();
+                        }}
+                        className="h-11 w-full sm:w-[140px] rounded-xl text-sm font-medium bg-white cursor-pointer"
+                    >
+                        Cancel
+                    </Button>
+
+                    <Button
+                        type="button"
+                        onClick={handleScheduleMeeting}
+                        disabled={loading}
+                        className="bg-[#162B66] hover:bg-[#1E3A8A] text-white h-11 w-full sm:w-[180px] rounded-xl text-sm font-medium cursor-pointer"
+                    >
+                        {loading ? "Scheduling..." : "Schedule Now"}
+                    </Button>
                 </div>
             </DialogContent>
         </Dialog>

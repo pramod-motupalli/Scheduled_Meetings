@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import {
     MicOff,
+    Hand,
     ChevronLeft,
     ChevronRight,
     Bot,
@@ -831,10 +832,19 @@ const VideoStage = ({
                                         )}
                                     </div>
 
+                                    {/* Hand Raised Badge */}
+                                    {handRaisedUsers[pinnedParticipant.realUserId] && (
+                                        <div className="absolute top-3 left-3 bg-[#ff9500] text-white rounded-full px-2.5 py-1 z-20 shadow-md ring-2 ring-white/80 flex items-center gap-1.5 animate-badge-in">
+                                            <Hand size={13} strokeWidth={2.2} className="animate-hand-wave" />
+                                            <span className="text-[11px] font-semibold tracking-tight">Hand Raised</span>
+                                        </div>
+                                    )}
+
                                     {/* Mic Off Badge */}
                                     {!pinnedParticipant.micOn && (
-                                        <div className="absolute top-3 right-3 bg-[#ff3b30] text-white rounded-full p-1.5 z-20 shadow-xs">
-                                            <MicOff size={14} />
+                                        <div className="absolute top-3 right-3 bg-[#ff3b30]/95 backdrop-blur-md text-white rounded-full px-2.5 py-1 z-20 shadow-sm border border-white/20 flex items-center gap-1.5 animate-badge-in">
+                                            <MicOff size={13} strokeWidth={2.2} />
+                                            <span className="text-[11px] font-semibold tracking-tight">Muted</span>
                                         </div>
                                     )}
 
@@ -891,9 +901,15 @@ const VideoStage = ({
                                                     </div>
                                                 )}
 
+                                                {handRaisedUsers[member.realUserId] && (
+                                                    <div className="absolute top-1.5 left-1.5 bg-[#ff9500] text-white rounded-full p-1 z-20 shadow-sm ring-1 ring-white/80 animate-badge-in" title="Hand raised">
+                                                        <Hand size={10} strokeWidth={2.2} className="animate-hand-wave" />
+                                                    </div>
+                                                )}
+
                                                 {!member.micOn && (
-                                                    <div className="absolute top-1.5 right-1.5 bg-[#ff3b30] text-white rounded-full p-1 z-20 shadow-xs">
-                                                        <MicOff size={9} />
+                                                    <div className="absolute top-1.5 right-1.5 bg-[#ff3b30]/95 text-white rounded-full p-1 z-20 shadow-sm border border-white/20 animate-badge-in" title="Muted">
+                                                        <MicOff size={10} strokeWidth={2.2} />
                                                     </div>
                                                 )}
 
@@ -972,15 +988,17 @@ const VideoStage = ({
 
                                         {/* MIC OFF BADGE */}
                                         {!member.micOn && (
-                                            <div className="absolute top-2.5 right-2.5 bg-[#ff3b30] text-white rounded-full p-1.5 z-20 shadow-xs">
-                                                <MicOff size={12} />
+                                            <div className="absolute top-2.5 right-2.5 bg-[#ff3b30]/95 backdrop-blur-md text-white rounded-full px-2 py-0.5 z-20 shadow-sm border border-white/20 flex items-center gap-1 animate-badge-in">
+                                                <MicOff size={11} strokeWidth={2.2} />
+                                                <span className="text-[10px] font-semibold tracking-tight">Muted</span>
                                             </div>
                                         )}
 
                                         {/* HAND RAISED BADGE */}
                                         {handRaisedUsers[member.realUserId] && (
-                                            <div className="absolute top-2.5 left-2.5 bg-white text-[#1d1d1f] rounded-full p-1.5 z-20 shadow-xs border border-[#ff9500]">
-                                                <span className="text-xs">✋</span>
+                                            <div className="absolute top-2.5 left-2.5 bg-[#ff9500] text-white rounded-full px-2.5 py-0.5 z-20 shadow-md ring-2 ring-white/80 flex items-center gap-1.5 animate-badge-in">
+                                                <Hand size={12} strokeWidth={2.2} className="animate-hand-wave" />
+                                                <span className="text-[10px] font-semibold tracking-tight">Hand Raised</span>
                                             </div>
                                         )}
 
@@ -1111,62 +1129,6 @@ const VideoStage = ({
                         </div>
                     )}
                 </div>
-
-                {/* ================= SOLO WAITING CARD ================= */}
-                {activeParticipants.length <= 1 &&
-                    (liveParticipants || []).length <= 1 &&
-                    remoteStreams.length === 0 && (
-                        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-[0_8px_32px_rgba(0,0,0,0.12)] rounded-3xl p-4 sm:px-6 sm:py-4 flex flex-col items-center gap-3 animate-fade-in pointer-events-auto max-w-sm sm:max-w-md w-[92vw]">
-                            <div className="flex items-center gap-3 w-full">
-                                <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
-                                    <Users size={18} />
-                                </div>
-                                <div className="flex flex-col min-w-0">
-                                    <p className="text-sm font-bold leading-tight text-slate-800">
-                                        You are the only one here
-                                    </p>
-                                    <p className="text-[11px] text-slate-400 mt-0.5">
-                                        Waiting for others, or test scaling with simulated bots:
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 w-full pt-2 border-t border-slate-100 justify-center flex-wrap">
-                                <button
-                                    type="button"
-                                    onClick={() => onAddSimulatedBot?.(1)}
-                                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-slate-200"
-                                >
-                                    <Bot size={13} className="text-indigo-600" />
-                                    <span>+ 1 Bot</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => onSetSimulatedBotCount?.(6)}
-                                    className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-indigo-200/60"
-                                >
-                                    <Users size={13} className="text-indigo-600" />
-                                    <span>6 Bots</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => onSetSimulatedBotCount?.(12)}
-                                    className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-indigo-200/60"
-                                >
-                                    <Users size={13} className="text-indigo-600" />
-                                    <span>12 Bots</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => onSetSimulatedBotCount?.(49)}
-                                    className="px-3 py-1.5 rounded-xl bg-[#0066cc] hover:bg-[#0055b3] text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shadow-[#0066cc]/20"
-                                >
-                                    <Sparkles size={13} />
-                                    <span>49 Bots (Max Hall)</span>
-                                </button>
-                            </div>
-                        </div>
-                    )}
             </div>
         </div>
     );

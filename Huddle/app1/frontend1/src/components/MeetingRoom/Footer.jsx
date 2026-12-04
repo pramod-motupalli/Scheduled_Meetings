@@ -4,7 +4,8 @@ import {
     MicOff,
     Video,
     VideoOff,
-    Presentation,
+    MonitorUp,
+    Hand,
     UserPlus,
     MoreVertical,
     MoreHorizontal,
@@ -15,7 +16,7 @@ import {
     UserMinus,
     Users,
     Check,
-    Smile,
+    SmilePlus,
     Sparkles,
     X,
 } from "lucide-react";
@@ -62,6 +63,11 @@ const Footer = ({
     const [showAudioMenu, setShowAudioMenu] = useState(false);
     const [showVideoMenu, setShowVideoMenu] = useState(false);
     const [showMobileMenu, setShowMobileMenu] = useState(false);
+    const [popCounts, setPopCounts] = useState({});
+
+    const triggerPop = (key) => {
+        setPopCounts((prev) => ({ ...prev, [key]: (prev[key] || 0) + 1 }));
+    };
 
     const hasAutoSelected = useRef(false);
 
@@ -114,21 +120,26 @@ const Footer = ({
             {/* CENTER SECTION: PRIMARY FLOATING ISLAND CONTROLS */}
             <div className="flex-1 lg:flex-none flex items-center justify-center gap-2 sm:gap-3">
                 {/* 1. MICROPHONE CONTROL (SPLIT BUTTON ON DESKTOP) */}
-                <div className={`relative flex items-center rounded-full border transition-all active:scale-95 ${
+                <div className={`relative flex items-center rounded-full border transition-all duration-200 active:scale-95 ${
                     isMicOn
-                        ? "bg-white border-[#e0e0e0] shadow-xs"
-                        : "bg-[#ff3b30] border-transparent shadow-xs text-white"
+                        ? "bg-white border-[#e0e0e0] shadow-xs hover:shadow-sm"
+                        : "bg-[#ff3b30] border-transparent shadow-sm shadow-[#ff3b30]/25 text-white"
                 }`}>
                     <button
-                        onClick={toggleMic}
-                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                        onClick={() => {
+                            triggerPop("mic");
+                            toggleMic?.();
+                        }}
+                        className={`group w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                             isMicOn
                                 ? "text-[#1d1d1f] hover:bg-slate-50"
                                 : "text-white"
                         }`}
                         title={isMicOn ? "Turn microphone off" : "Turn microphone on"}
                     >
-                        {isMicOn ? <Mic size={18} /> : <MicOff size={18} />}
+                        <span key={`mic-${popCounts.mic || 0}`} className={popCounts.mic ? "animate-icon-pop inline-flex" : "inline-flex transition-transform duration-200 group-hover:scale-110"}>
+                            {isMicOn ? <Mic size={18} strokeWidth={2} /> : <MicOff size={18} strokeWidth={2} />}
+                        </span>
                     </button>
 
                     <button
@@ -141,7 +152,7 @@ const Footer = ({
                         }`}
                         title="Microphone options"
                     >
-                        <ChevronDown size={13} />
+                        <ChevronDown size={13} className={`transition-transform duration-200 ${showAudioMenu ? "rotate-180" : ""}`} />
                     </button>
 
                     {/* AUDIO DROPDOWN MENU */}
@@ -183,22 +194,26 @@ const Footer = ({
                 </div>
 
                 {/* 2. CAMERA CONTROL (SPLIT BUTTON ON DESKTOP) */}
-                {/* 2. CAMERA CONTROL (SPLIT BUTTON ON DESKTOP) */}
-                <div className={`relative flex items-center rounded-full border transition-all active:scale-95 ${
+                <div className={`relative flex items-center rounded-full border transition-all duration-200 active:scale-95 ${
                     isVideoOn
-                        ? "bg-white border-[#e0e0e0] shadow-xs"
-                        : "bg-[#ff3b30] border-transparent shadow-xs text-white"
+                        ? "bg-white border-[#e0e0e0] shadow-xs hover:shadow-sm"
+                        : "bg-[#ff3b30] border-transparent shadow-sm shadow-[#ff3b30]/25 text-white"
                 }`}>
                     <button
-                        onClick={toggleVideo}
-                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                        onClick={() => {
+                            triggerPop("video");
+                            toggleVideo?.();
+                        }}
+                        className={`group w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                             isVideoOn
                                 ? "text-[#1d1d1f] hover:bg-slate-50"
                                 : "text-white"
                         }`}
                         title={isVideoOn ? "Turn camera off" : "Turn camera on"}
                     >
-                        {isVideoOn ? <Video size={18} /> : <VideoOff size={18} />}
+                        <span key={`video-${popCounts.video || 0}`} className={popCounts.video ? "animate-icon-pop inline-flex" : "inline-flex transition-transform duration-200 group-hover:scale-110"}>
+                            {isVideoOn ? <Video size={18} strokeWidth={2} /> : <VideoOff size={18} strokeWidth={2} />}
+                        </span>
                     </button>
 
                     <button
@@ -211,7 +226,7 @@ const Footer = ({
                         }`}
                         title="Camera options"
                     >
-                        <ChevronDown size={13} />
+                        <ChevronDown size={13} className={`transition-transform duration-200 ${showVideoMenu ? "rotate-180" : ""}`} />
                     </button>
 
                     {/* VIDEO DROPDOWN MENU */}
@@ -254,14 +269,17 @@ const Footer = ({
 
                 {/* 3. PRESENTATION (DESKTOP & TABLET) */}
                 <button
-                    onClick={handleShareClick}
+                    onClick={() => {
+                        triggerPop("share");
+                        handleShareClick?.();
+                    }}
                     disabled={isAnotherUserSharing && !isLocalScreenSharing}
-                    className={`hidden sm:flex w-10 h-10 sm:w-11 sm:h-11 rounded-full items-center justify-center transition-all active:scale-95 cursor-pointer border ${
+                    className={`group hidden sm:flex w-10 h-10 sm:w-11 sm:h-11 rounded-full items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer border ${
                         isAnotherUserSharing && !isLocalScreenSharing
                             ? "bg-[#f5f5f7] text-[#cccccc] border-[#e0e0e0] cursor-not-allowed"
                             : isLocalScreenSharing
-                              ? "bg-[#0066cc] text-white border-transparent shadow-xs"
-                              : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs"
+                              ? "bg-[#0066cc] text-white border-transparent shadow-sm shadow-[#0066cc]/25"
+                              : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs hover:shadow-sm"
                     }`}
                     title={
                         isAnotherUserSharing
@@ -271,34 +289,55 @@ const Footer = ({
                               : "Present screen"
                     }
                 >
-                    <Presentation size={18} />
+                    <span key={`share-${popCounts.share || 0}`} className={popCounts.share ? "animate-icon-pop inline-flex" : "inline-flex transition-transform duration-200 group-hover:-translate-y-0.5"}>
+                        <MonitorUp size={18} strokeWidth={2} />
+                    </span>
                 </button>
 
                 {/* 4. HAND RAISE */}
                 <button
-                    onClick={toggleHandRaise}
-                    className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer border ${
+                    onClick={() => {
+                        triggerPop("hand");
+                        toggleHandRaise?.();
+                    }}
+                    className={`group w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer border ${
                         isHandRaised
-                            ? "bg-[#ff9500] text-white border-transparent shadow-xs"
-                            : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs"
+                            ? "bg-[#ff9500] text-white border-transparent shadow-sm shadow-[#ff9500]/30"
+                            : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs hover:shadow-sm"
                     }`}
                     title={isHandRaised ? "Lower hand" : "Raise hand"}
                 >
-                    <span className="text-base sm:text-lg">✋</span>
+                    <span
+                        key={`hand-${popCounts.hand || 0}`}
+                        className={
+                            isHandRaised
+                                ? "animate-hand-wave inline-flex"
+                                : popCounts.hand
+                                  ? "animate-icon-pop inline-flex"
+                                  : "inline-flex transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110"
+                        }
+                    >
+                        <Hand size={18} strokeWidth={2} />
+                    </span>
                 </button>
 
                 {/* 5. REACTIONS POPUP (DESKTOP) */}
                 <div className="hidden sm:flex relative items-center">
                     <button
-                        onClick={() => setShowReactionMenu(!showReactionMenu)}
-                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border ${
+                        onClick={() => {
+                            triggerPop("react");
+                            setShowReactionMenu(!showReactionMenu);
+                        }}
+                        className={`group w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer border ${
                             showReactionMenu
-                                ? "bg-slate-200 text-slate-900 border-slate-300 font-bold"
-                                : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                                ? "bg-[#162B66] text-white border-transparent shadow-sm"
+                                : "bg-white hover:bg-slate-50 text-[#1d1d1f] border-[#e0e0e0] shadow-xs hover:shadow-sm"
                         }`}
                         title="Send reaction"
                     >
-                        <Smile size={18} />
+                        <span key={`react-${popCounts.react || 0}`} className={popCounts.react ? "animate-icon-pop inline-flex" : "inline-flex transition-transform duration-200 group-hover:scale-110 group-hover:rotate-6"}>
+                            <SmilePlus size={18} strokeWidth={2} />
+                        </span>
                     </button>
 
                     {showReactionMenu && (
@@ -324,11 +363,16 @@ const Footer = ({
                 {userRole === "host" && (
                     <div className="hidden sm:flex items-center gap-1.5">
                         <button
-                            onClick={onAddParticipantsClick}
-                            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all cursor-pointer"
+                            onClick={() => {
+                                triggerPop("addUser");
+                                onAddParticipantsClick?.();
+                            }}
+                            className="group w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-white hover:bg-slate-50 text-[#1d1d1f] border border-[#e0e0e0] shadow-xs hover:shadow-sm transition-all duration-200 active:scale-90 cursor-pointer"
                             title="Add participants"
                         >
-                            <UserPlus size={16} />
+                            <span key={`addUser-${popCounts.addUser || 0}`} className={popCounts.addUser ? "animate-icon-pop inline-flex" : "inline-flex transition-transform duration-200 group-hover:scale-110"}>
+                                <UserPlus size={17} strokeWidth={2} />
+                            </span>
                         </button>
 
                         <div className="relative">
@@ -393,10 +437,10 @@ const Footer = ({
                 {/* 8. LEAVE CALL BUTTON (ALWAYS VISIBLE & PROMINENT) */}
                 <button
                     onClick={handleLeave}
-                    className="h-10 sm:h-11 px-4 sm:px-5 rounded-full flex items-center justify-center gap-2 bg-[#ff3b30] hover:bg-[#ff453a] active:scale-95 text-white font-medium text-xs sm:text-sm tracking-[-0.12px] shadow-xs transition-all cursor-pointer shrink-0"
+                    className="group h-10 sm:h-11 px-4 sm:px-5 rounded-full flex items-center justify-center gap-2 bg-[#ff3b30] hover:bg-[#ff453a] active:scale-95 text-white font-medium text-xs sm:text-sm tracking-[-0.12px] shadow-sm shadow-[#ff3b30]/25 transition-all duration-200 cursor-pointer shrink-0"
                     title="Leave meeting"
                 >
-                    <PhoneOff size={16} />
+                    <PhoneOff size={16} strokeWidth={2} className="transition-transform duration-200 group-hover:-rotate-12" />
                     <span className="hidden sm:inline">Leave</span>
                 </button>
             </div>
