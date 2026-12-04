@@ -1,3 +1,5 @@
 venv
 Docs and unused files
 Huddle/app1/frontend1/public/sdk/huddle.iife.js
+node_modules
+dist*

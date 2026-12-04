@@ -10,6 +10,8 @@ let sdkConfig = {
   user: null,
   refreshSession: null,
   onClose: null,
+  homeUrl: "",
+  onReturnHome: null,
   portalContainer: null,
 };
 
@@ -22,6 +24,8 @@ export function configureSdkApi({
   user = sdkConfig.user,
   refreshSession = sdkConfig.refreshSession,
   onClose = sdkConfig.onClose,
+  homeUrl = sdkConfig.homeUrl,
+  onReturnHome = sdkConfig.onReturnHome,
   portalContainer = sdkConfig.portalContainer,
 } = {}) {
   const normalizedBase = apiBaseUrl ? apiBaseUrl.replace(/\/$/, "") : "";
@@ -37,6 +41,8 @@ export function configureSdkApi({
     user: user || null,
     refreshSession,
     onClose,
+    homeUrl,
+    onReturnHome,
     portalContainer,
   };
   if (normalizedBase) {

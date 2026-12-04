@@ -73,6 +73,8 @@ function createHuddleInstance(config = {}) {
     meetingCode: defaultMeetingCode = "",
     refreshSessionToken,
     onEvent,
+    homeUrl = "",
+    onReturnHome = null,
   } = config;
 
   if (!publicKey || !publicKey.startsWith("pk_")) {
@@ -104,6 +106,8 @@ function createHuddleInstance(config = {}) {
       sessionToken: currentToken,
       user: currentUser,
       refreshSession,
+      homeUrl,
+      onReturnHome,
       onClose: () => {
         unmount();
         if (typeof onEvent === "function") {

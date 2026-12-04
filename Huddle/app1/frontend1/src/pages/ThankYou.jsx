@@ -15,6 +15,11 @@ export default function ThankYou() {
             if (typeof sdk.onClose === "function") {
                 sdk.onClose();
             }
+            if (typeof sdk.onReturnHome === "function") {
+                sdk.onReturnHome();
+                return;
+            }
+            window.location.assign(sdk.homeUrl || "/");
             return;
         }
         const token = localStorage.getItem("token");
