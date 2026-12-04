@@ -583,10 +583,19 @@ const Meeting = () => {
                 extraStyle['--party-y'] = `${Math.sin(angle) * distance - 80}vh`; // bias upwards strongly
                 extraStyle['--party-rot'] = `${Math.random() * 720 - 360}deg`;
             } else if (emoji === '👏') {
-                animClass = 'animate-emoji-sway';
+                animClass = 'animate-clap-bounce';
+            } else if (emoji === '👍') {
+                animClass = 'animate-thumbs-up';
+            } else if (emoji === '🙏') {
+                animClass = 'animate-high-five';
+            } else if (emoji === '🔥') {
+                animClass = 'animate-fire-blaze';
+            } else if (emoji === '😅') {
+                animClass = 'animate-sweat-wobble';
+            } else if (emoji === '🤤') {
+                animClass = 'animate-shocked-spin';
             } else {
-                // thumbs up/down, etc.
-                animClass = 'animate-emoji-sway'; 
+                animClass = 'animate-emoji-sway';
             }
 
             return {

@@ -1,5 +1,6 @@
 export const REACTION_LIST = [
     { emoji: "👍", label: "Thumbs up", viewBox: "135 106 16 16" },
+    { emoji: "❤️", label: "Love", viewBox: "0 0 16 16" },
     { emoji: "👏", label: "Clap", viewBox: "0 106 16 16" },
     { emoji: "🙏", label: "High five", viewBox: "45 106 16 16" },
     { emoji: "🎉", label: "Celebrate", viewBox: "90 106 16 16" },
@@ -11,6 +12,12 @@ export const REACTION_LIST = [
 
 export default function ReactionIcon({ emoji, size = 24, className = "" }) {
     switch (emoji) {
+        case "❤️":
+            return (
+                <svg width={size} height={size} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+                    <path d="M15.2752 4.54968C13.6752 0.299678 8.47517 2.19968 8.00017 4.32468C7.35017 2.07468 2.27517 0.399678 0.725168 4.54968C-0.999832 9.17468 7.40017 13.3247 8.00017 13.9997C8.60017 13.4497 17.0002 9.09968 15.2752 4.54968Z" fill="#FF0000" />
+                </svg>
+            );
         case "👍":
             return (
                 <svg width={size} height={size} viewBox="135 106 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
