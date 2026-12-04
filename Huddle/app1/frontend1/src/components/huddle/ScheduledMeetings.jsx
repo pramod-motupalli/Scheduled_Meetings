@@ -8,7 +8,7 @@ import {
 import { Button } from "../ui/button";
 import toast from "react-hot-toast";
 import { Copy, Calendar, Users, RefreshCw, Trash2 } from "lucide-react";
-import { microserviceApi, getCurrentUser } from "../../services/api";
+import { microserviceApi, getCurrentUser, getSdkConfig } from "../../services/api";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 
@@ -108,9 +108,13 @@ export default function ScheduledMeetings({ refreshTrigger }) {
   const handleOpenMeeting = (meeting) => {
     if (!meeting) return;
     const path = meeting.link || `/${meeting.meeting_code}/${meeting.id}`;
+    const sdk = getSdkConfig();
     const token = localStorage.getItem("token");
+    const isAuthenticated =
+      (sdk.enabled && Boolean(sdk.sessionToken)) ||
+      (token && token !== "null" && token !== "undefined");
 
-    if (token && token !== "null" && token !== "undefined") {
+    if (isAuthenticated) {
       navigate(path);
     } else {
       sessionStorage.setItem("pending_meeting", path);
