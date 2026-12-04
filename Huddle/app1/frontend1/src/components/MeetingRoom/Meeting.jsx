@@ -565,71 +565,49 @@ const Meeting = () => {
     };
 
     const addFloatingReaction = (emoji) => {
-        const numDrops = 28;
+        const numDrops = 22;
         const drops = Array.from({ length: numDrops }).map((_, i) => {
-            let animClass;
-            let extraStyle = {
-                "--sway-x": `${(Math.random() * 28 - 14).toFixed(0)}px`,
-            };
-
-            if (emoji === '😂') {
-                animClass = Math.random() > 0.5 ? 'animate-laugh-left' : 'animate-laugh-right';
-            } else if (emoji === '❤️') {
-                animClass = 'animate-heart-float';
-            } else if (emoji === '🎉') {
-                animClass = 'animate-party-explode';
-                const angle = Math.random() * Math.PI * 2;
-                const distance = 40 + Math.random() * 60; // vh/vw
-                extraStyle['--party-x'] = `${Math.cos(angle) * distance}vw`;
-                extraStyle['--party-y'] = `${Math.sin(angle) * distance - 80}vh`; // bias upwards strongly
-                extraStyle['--party-rot'] = `${Math.random() * 720 - 360}deg`;
-            } else if (emoji === '👏') {
-                animClass = 'animate-clap-bounce';
-            } else if (emoji === '👍') {
-                animClass = 'animate-thumbs-up';
-            } else if (emoji === '🙏') {
-                animClass = 'animate-high-five';
-            } else if (emoji === '🔥') {
-                animClass = 'animate-fire-blaze';
-            } else if (emoji === '😅') {
-                animClass = 'animate-sweat-wobble';
-            } else if (emoji === '🤤') {
-                animClass = 'animate-shocked-spin';
-            } else {
-                animClass = 'animate-emoji-sway';
-            }
+            const spreadRatio = numDrops > 1 ? i / (numDrops - 1) : 0.5;
+            const startX = ((spreadRatio - 0.5) * 78 + (Math.random() * 12 - 6)).toFixed(1);
+            const startRot = (Math.random() * 26 - 13).toFixed(0);
 
             return {
                 id: Date.now() + Math.random() + i,
                 emoji,
-                left: 4 + Math.random() * 92,
-                duration: 2.1 + Math.random() * 1.4,
-                delay: Math.random() * 0.35,
-                size: 22 + Math.random() * 26,
-                animClass,
-                extraStyle
+                left: 50,
+                duration: 1.55 + Math.random() * 0.4,
+                delay: Math.random() * 0.25,
+                size: 24 + Math.random() * 18,
+                animClass: 'animate-converge-drop',
+                extraStyle: {
+                    "--start-x": `${startX}vw`,
+                    "--start-rot": `${startRot}deg`,
+                },
             };
         });
 
-        if (emoji === '❤️') {
-            drops.push({
-                id: Date.now() + Math.random() + numDrops,
-                emoji,
-                left: 86,
-                duration: 2.6,
-                delay: 0.45,
-                size: 92,
-                animClass: 'animate-big-corner-heart',
-                extraStyle: {},
-            });
-        }
-        
+        let heroClass = 'animate-hero-combine';
+        if (emoji === '❤️') heroClass = 'animate-hero-heart';
+        else if (emoji === '🎉') heroClass = 'animate-hero-party';
+        else if (emoji === '😂') heroClass = 'animate-hero-laugh';
+
+        drops.push({
+            id: Date.now() + Math.random() + numDrops,
+            emoji,
+            left: 50,
+            duration: 1.65,
+            delay: 1.2,
+            size: 92,
+            animClass: heroClass,
+            extraStyle: {},
+        });
+
         setFloatingReactions(prev => [...prev, ...drops]);
-        
-        // Remove after the longest animation completes
+
+        // Remove after the hero finale finishes
         setTimeout(() => {
             setFloatingReactions(prev => prev.filter(r => !drops.some(d => d.id === r.id)));
-        }, 4200);
+        }, 3200);
     };
 
     const [isLocalScreenSharing, setIsLocalScreenSharing] = useState(false);
