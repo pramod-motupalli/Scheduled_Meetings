@@ -579,20 +579,20 @@ const Meeting = () => {
             },
         ];
 
-        const numTiny = 24;
+        const numTiny = 48;
         for (let i = 0; i < numTiny; i++) {
             const spreadRatio = numTiny > 1 ? i / (numTiny - 1) : 0.5;
-            const burstX = ((spreadRatio - 0.5) * 84 + (Math.random() * 14 - 7)).toFixed(1);
-            const burstY = (-88 - Math.random() * 34).toFixed(1);
-            const burstRot = (Math.random() * 56 - 28).toFixed(0);
+            const burstX = ((spreadRatio - 0.5) * 90 + (Math.random() * 14 - 7)).toFixed(1);
+            const burstY = (-90 - Math.random() * 34).toFixed(1);
+            const burstRot = (Math.random() * 64 - 32).toFixed(0);
 
             drops.push({
                 id: nowId + i + 1,
                 emoji,
                 left: 50,
-                duration: 1.5 + Math.random() * 0.6,
-                delay: 0.42 + Math.random() * 0.14,
-                size: 18 + Math.random() * 18,
+                duration: 3.0 + Math.random() * 1.0,
+                delay: 0.42 + Math.random() * 0.25,
+                size: 18 + Math.random() * 20,
                 animClass: 'animate-burst-up',
                 extraStyle: {
                     "--burst-x": `${burstX}vw`,
@@ -606,7 +606,7 @@ const Meeting = () => {
 
         setTimeout(() => {
             setFloatingReactions(prev => prev.filter(r => !drops.some(d => d.id === r.id)));
-        }, 2800);
+        }, 4800);
     };
 
     const [isLocalScreenSharing, setIsLocalScreenSharing] = useState(false);
