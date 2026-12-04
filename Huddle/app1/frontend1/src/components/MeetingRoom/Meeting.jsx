@@ -116,9 +116,36 @@ const Meeting = () => {
         isChatOpenRef.current = isChatOpen;
     }, [isChatOpen]);
 
-    const playBubbleSound = () => {
+    const audioCtxRef = useRef(null);
+
+    const getAudioContext = async () => {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+            audioCtxRef.current = new AudioCtx();
+        }
+        if (audioCtxRef.current.state === "suspended") {
+            await audioCtxRef.current.resume().catch(() => {});
+        }
+        return audioCtxRef.current;
+    };
+
+    useEffect(() => {
+        const unlockAudio = () => {
+            getAudioContext();
+        };
+        window.addEventListener("pointerdown", unlockAudio, { capture: true, passive: true });
+        window.addEventListener("keydown", unlockAudio, { capture: true, passive: true });
+        return () => {
+            window.removeEventListener("pointerdown", unlockAudio, { capture: true });
+            window.removeEventListener("keydown", unlockAudio, { capture: true });
+        };
+    }, []);
+
+    const playBubbleSound = async () => {
         try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const audioCtx = await getAudioContext();
+            if (!audioCtx) return;
             const oscillator = audioCtx.createOscillator();
             const gainNode = audioCtx.createGain();
 
@@ -140,9 +167,10 @@ const Meeting = () => {
         }
     };
 
-    const playHandRaiseSound = () => {
+    const playHandRaiseSound = async () => {
         try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const audioCtx = await getAudioContext();
+            if (!audioCtx) return;
             const oscillator = audioCtx.createOscillator();
             const gainNode = audioCtx.createGain();
 
@@ -1220,9 +1248,7 @@ const Meeting = () => {
     };
 
     const showHandRaiseGhost = (uid, name) => {
-        if (uid !== userId) {
-            playHandRaiseSound();
-        }
+        playHandRaiseSound();
         const notifId = `${uid}-${Date.now()}`;
         setHandRaiseNotifications((prev) => [
             ...prev.filter((n) => n.uid !== uid),

@@ -102,58 +102,6 @@ const Header = ({
                 <span className="text-[13px] text-[#7a7a7a] tracking-[-0.12px] hidden sm:inline shrink-0 font-normal">
                     {timeStr}
                 </span>
-
-                <div className="hidden md:block w-px h-3.5 bg-[#e0e0e0] shrink-0" />
-
-                {/* Meeting ID Pill */}
-                <button
-                    onClick={handleCopy}
-                    className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white hover:bg-slate-50 text-[#1d1d1f] border border-[#e0e0e0] text-xs font-mono transition-all active:scale-95 cursor-pointer shrink-0"
-                    title="Click to copy meeting code"
-                >
-                    <span className="truncate max-w-[120px]">{meeting_id || "huddle-room"}</span>
-                    {copied ? (
-                        <Check size={12} className="text-[#0066cc]" />
-                    ) : (
-                        <Copy size={12} className="text-[#7a7a7a]" />
-                    )}
-                </button>
-
-                {/* RECORDING BADGE */}
-                <button
-                    onClick={() => {
-                        if (isRecording) {
-                            setIsRecording?.(false);
-                            setRecordingStopped?.(true);
-                            setTimeout(() => {
-                                setRecordingStopped?.(false);
-                                setRecordingTime?.(0);
-                            }, 2000);
-                        } else {
-                            setRecordingTime?.(0);
-                            setIsRecording?.(true);
-                        }
-                    }}
-                    className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-normal tracking-[-0.12px] transition-all active:scale-95 cursor-pointer border ${
-                        isRecording
-                            ? "bg-[#ff3b30] text-white border-transparent"
-                            : "bg-white text-[#1d1d1f] hover:bg-slate-50 border-[#e0e0e0]"
-                    }`}
-                >
-                    <Circle
-                        size={6}
-                        fill={isRecording ? "white" : "#ff3b30"}
-                        color={isRecording ? "white" : "#ff3b30"}
-                        className={isRecording ? "animate-pulse" : ""}
-                    />
-                    <span>
-                        {isRecording
-                            ? `REC ${formatTime ? formatTime(recordingTime) : ""}`
-                            : recordingStopped
-                              ? "Saved"
-                              : "Record"}
-                    </span>
-                </button>
             </div>
 
             {/* RIGHT SECTION: VIEW MODES, PARTICIPANT COUNT, NETWORK */}
