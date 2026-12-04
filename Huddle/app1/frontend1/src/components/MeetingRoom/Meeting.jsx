@@ -565,49 +565,48 @@ const Meeting = () => {
     };
 
     const addFloatingReaction = (emoji) => {
-        const numDrops = 22;
-        const drops = Array.from({ length: numDrops }).map((_, i) => {
-            const spreadRatio = numDrops > 1 ? i / (numDrops - 1) : 0.5;
-            const startX = ((spreadRatio - 0.5) * 78 + (Math.random() * 12 - 6)).toFixed(1);
-            const startRot = (Math.random() * 26 - 13).toFixed(0);
-
-            return {
-                id: Date.now() + Math.random() + i,
+        const nowId = Date.now() + Math.random();
+        const drops = [
+            {
+                id: nowId,
                 emoji,
                 left: 50,
-                duration: 1.55 + Math.random() * 0.4,
-                delay: Math.random() * 0.25,
-                size: 24 + Math.random() * 18,
-                animClass: 'animate-converge-drop',
+                duration: 0.72,
+                delay: 0,
+                size: 92,
+                animClass: 'animate-hero-pop-burst',
+                extraStyle: {},
+            },
+        ];
+
+        const numTiny = 24;
+        for (let i = 0; i < numTiny; i++) {
+            const spreadRatio = numTiny > 1 ? i / (numTiny - 1) : 0.5;
+            const burstX = ((spreadRatio - 0.5) * 84 + (Math.random() * 14 - 7)).toFixed(1);
+            const burstY = (-88 - Math.random() * 34).toFixed(1);
+            const burstRot = (Math.random() * 56 - 28).toFixed(0);
+
+            drops.push({
+                id: nowId + i + 1,
+                emoji,
+                left: 50,
+                duration: 1.5 + Math.random() * 0.6,
+                delay: 0.42 + Math.random() * 0.14,
+                size: 18 + Math.random() * 18,
+                animClass: 'animate-burst-up',
                 extraStyle: {
-                    "--start-x": `${startX}vw`,
-                    "--start-rot": `${startRot}deg`,
+                    "--burst-x": `${burstX}vw`,
+                    "--burst-y": `${burstY}vh`,
+                    "--burst-rot": `${burstRot}deg`,
                 },
-            };
-        });
-
-        let heroClass = 'animate-hero-combine';
-        if (emoji === '❤️') heroClass = 'animate-hero-heart';
-        else if (emoji === '🎉') heroClass = 'animate-hero-party';
-        else if (emoji === '😂') heroClass = 'animate-hero-laugh';
-
-        drops.push({
-            id: Date.now() + Math.random() + numDrops,
-            emoji,
-            left: 50,
-            duration: 1.65,
-            delay: 1.2,
-            size: 92,
-            animClass: heroClass,
-            extraStyle: {},
-        });
+            });
+        }
 
         setFloatingReactions(prev => [...prev, ...drops]);
 
-        // Remove after the hero finale finishes
         setTimeout(() => {
             setFloatingReactions(prev => prev.filter(r => !drops.some(d => d.id === r.id)));
-        }, 3200);
+        }, 2800);
     };
 
     const [isLocalScreenSharing, setIsLocalScreenSharing] = useState(false);
