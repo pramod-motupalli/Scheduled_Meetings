@@ -4,8 +4,6 @@ import {
     MicOff,
     Video,
     VideoOff,
-    MonitorUp,
-    Hand,
     UserPlus,
     MoreVertical,
     MoreHorizontal,
@@ -21,6 +19,49 @@ import {
     X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import ReactionIcon, { REACTION_LIST } from "./ReactionIcon";
+
+const ScreenShareIcon = ({ size = 18, className = "" }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 22 22"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={className}
+    >
+        <path
+            d="M6.75 15.25H6C6 15.5125 6.13724 15.7559 6.36184 15.8917C6.58645 16.0276 6.86574 16.0361 7.09822 15.9143L6.75 15.25ZM0 20.75C0 21.1642 0.335786 21.5 0.75 21.5C1.16421 21.5 1.5 21.1642 1.5 20.75H0.75H0ZM9.99281 13.55L10.341 14.2143L10.3689 14.1997L10.3955 14.1828L9.99281 13.55ZM11.5413 16.0054L11.8935 16.6676L11.9166 16.6553L11.9388 16.6414L11.5413 16.0054ZM7.51426 18.1473L7.16207 17.4852L7.13896 17.4975L7.11677 17.5113L7.51426 18.1473ZM4.71778 17.4436L5.36896 17.0715V17.0715L4.71778 17.4436ZM4.40118 15.3779C4.19567 15.0183 3.73753 14.8933 3.3779 15.0988C3.01826 15.3043 2.89331 15.7625 3.09882 16.1221L3.75 15.75L4.40118 15.3779ZM12.0167 14.0278L12.6598 13.6419V13.6419L12.0167 14.0278ZM7.5 18.75C7.5 18.3358 7.16421 18 6.75 18C6.33579 18 6 18.3358 6 18.75H6.75H7.5ZM6 20.75C6 21.1642 6.33579 21.5 6.75 21.5C7.16421 21.5 7.5 21.1642 7.5 20.75H6.75H6ZM11.6173 12.8473L11.2146 13.4801L12.4801 14.2854L12.8827 13.6527L12.25 13.25L11.6173 12.8473ZM16.3827 8.15266C16.6051 7.8032 16.5021 7.33963 16.1527 7.11725C15.8032 6.89487 15.3396 6.99789 15.1173 7.34734L15.75 7.75L16.3827 8.15266ZM4 3.25C4 3.66421 4.33579 4 4.75 4C5.16421 4 5.5 3.66421 5.5 3.25H4.75H4ZM17.75 10C17.3358 10 17 10.3358 17 10.75C17 11.1642 17.3358 11.5 17.75 11.5V10.75V10ZM8.75 4C8.33579 4 8 4.33579 8 4.75C8 5.16421 8.33579 5.5 8.75 5.5V4.75V4ZM16.75 5.5C17.1642 5.5 17.5 5.16421 17.5 4.75C17.5 4.33579 17.1642 4 16.75 4V4.75V5.5ZM8.75 7C8.33579 7 8 7.33579 8 7.75C8 8.16421 8.33579 8.5 8.75 8.5V7.75V7ZM12.75 8.5C13.1642 8.5 13.5 8.16421 13.5 7.75C13.5 7.33579 13.1642 7 12.75 7V7.75V8.5ZM5.75 7.75H5C5 8.44036 4.44036 9 3.75 9V9.75V10.5C5.26878 10.5 6.5 9.26878 6.5 7.75H5.75ZM3.75 9.75V9C3.05964 9 2.5 8.44036 2.5 7.75H1.75H1C1 9.26878 2.23122 10.5 3.75 10.5V9.75ZM1.75 7.75H2.5C2.5 7.05964 3.05964 6.5 3.75 6.5V5.75V5C2.23122 5 1 6.23122 1 7.75H1.75ZM3.75 5.75V6.5C4.44036 6.5 5 7.05964 5 7.75H5.75H6.5C6.5 6.23122 5.26878 5 3.75 5V5.75ZM6.75 15.25H7.5V14.75H6.75H6V15.25H6.75ZM0.75 14.75H0V20.75H0.75H1.5V14.75H0.75ZM6.75 15.25L7.09822 15.9143L10.341 14.2143L9.99281 13.55L9.64458 12.8858L6.40178 14.5857L6.75 15.25ZM11.5413 16.0054L11.1891 15.3433L7.16207 17.4852L7.51426 18.1473L7.86646 18.8095L11.8935 16.6676L11.5413 16.0054ZM4.71778 17.4436L5.36896 17.0715L4.40118 15.3779L3.75 15.75L3.09882 16.1221L4.0666 17.8157L4.71778 17.4436ZM9.99281 13.55L10.3955 14.1828C10.7284 13.9709 11.1705 14.0753 11.3736 14.4137L12.0167 14.0278L12.6598 13.6419C12.0226 12.5799 10.635 12.2524 9.59015 12.9173L9.99281 13.55ZM7.51426 18.1473L7.11677 17.5113C6.51495 17.8875 5.72107 17.6877 5.36896 17.0715L4.71778 17.4436L4.0666 17.8157C4.84123 19.1713 6.58776 19.6108 7.91176 18.7833L7.51426 18.1473ZM0.75 14.75H1.5C1.5 13.5074 2.50736 12.5 3.75 12.5V11.75V11C1.67893 11 0 12.6789 0 14.75H0.75ZM12.0167 14.0278L11.3736 14.4137C11.5703 14.7416 11.4681 15.1667 11.1438 15.3694L11.5413 16.0054L11.9388 16.6414C12.9566 16.0053 13.2773 14.6711 12.6598 13.6419L12.0167 14.0278ZM6.75 14.75H7.5C7.5 12.6789 5.82107 11 3.75 11V11.75V12.5C4.99264 12.5 6 13.5074 6 14.75H6.75ZM6.75 18.75H6V20.75H6.75H7.5V18.75H6.75ZM12.25 13.25L12.8827 13.6527L16.3827 8.15266L15.75 7.75L15.1173 7.34734L11.6173 12.8473L12.25 13.25ZM4.75 3.25H5.5V2.75H4.75H4V3.25H4.75ZM6.75 0.75V1.5H18.75V0.75V0H6.75V0.75ZM20.75 2.75H20V8.75H20.75H21.5V2.75H20.75ZM18.75 10.75V10H17.75V10.75V11.5H18.75V10.75ZM20.75 8.75H20C20 9.44036 19.4404 10 18.75 10V10.75V11.5C20.2688 11.5 21.5 10.2688 21.5 8.75H20.75ZM18.75 0.75V1.5C19.4404 1.5 20 2.05964 20 2.75H20.75H21.5C21.5 1.23122 20.2688 0 18.75 0V0.75ZM4.75 2.75H5.5C5.5 2.05964 6.05964 1.5 6.75 1.5V0.75V0C5.23122 0 4 1.23122 4 2.75H4.75ZM8.75 4.75V5.5H16.75V4.75V4H8.75V4.75ZM8.75 7.75V8.5H12.75V7.75V7H8.75V7.75Z"
+            fill="currentColor"
+        />
+    </svg>
+);
+
+const HandRaiseIcon = ({ size = 18, className = "" }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 19 22"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={className}
+    >
+        <path
+            d="M18.002 15V7.5C18.002 6.672 17.361 6 16.522 6C16.002 6 15.002 6.3 15.002 7.5M15.002 7.5V4.5C15.002 3.672 14.361 3 13.522 3C13.015 3 12.002 3.3 12.002 4.5M15.002 7.5V10M12.002 4.5V2.5C12.002 1.672 11.361 1 10.522 1C9.68195 1 9.00195 1.672 9.00195 2.5V4.5M12.002 4.5V10M9.00195 4.5C9.00195 3.3 8.00895 3 7.50195 3C6.66195 3 6.00195 3.691 6.00195 4.52V13M9.00195 4.5V10"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            stroke="currentColor"
+        />
+        <path
+            d="M18.0018 15.0004C18.0018 19.0004 14.8678 21.0004 11.0018 21.0004C7.1358 21.0004 5.8058 20.0004 2.8058 15.0004L1.2348 12.3954C0.698802 11.5274 1.1278 10.4014 2.1158 10.0814C2.4389 9.97632 2.78647 9.97289 3.11158 10.0716C3.43669 10.1703 3.72368 10.3664 3.9338 10.6334L6.0018 13.0334"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            stroke="currentColor"
+        />
+    </svg>
+);
 
 const Footer = ({
     isMicOn,
@@ -290,7 +331,7 @@ const Footer = ({
                     }
                 >
                     <span key={`share-${popCounts.share || 0}`} className={popCounts.share ? "animate-icon-pop inline-flex" : "inline-flex transition-transform duration-200 group-hover:-translate-y-0.5"}>
-                        <MonitorUp size={18} strokeWidth={2} />
+                        <ScreenShareIcon size={18} />
                     </span>
                 </button>
 
@@ -317,7 +358,7 @@ const Footer = ({
                                   : "inline-flex transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110"
                         }
                     >
-                        <Hand size={18} strokeWidth={2} />
+                        <HandRaiseIcon size={18} />
                     </span>
                 </button>
 
@@ -342,17 +383,17 @@ const Footer = ({
 
                     {showReactionMenu && (
                         <div className="absolute bottom-14 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-xl border border-slate-200 shadow-2xl rounded-full py-2 px-3 z-50 flex items-center gap-2 animate-scale-in">
-                            {["👍", "❤️", "👏", "😂", "🎉", "🔥", "💡"].map((emoji) => (
+                            {REACTION_LIST.map(({ emoji, label }) => (
                                 <button
                                     key={emoji}
                                     onClick={() => {
                                         onReaction?.(emoji);
                                         setShowReactionMenu(false);
                                     }}
-                                    className="text-2xl hover:scale-130 active:scale-95 transition-transform p-1 cursor-pointer"
-                                    title={`React with ${emoji}`}
+                                    className="hover:scale-125 active:scale-95 transition-transform p-1.5 rounded-full hover:bg-slate-100/80 cursor-pointer inline-flex items-center justify-center"
+                                    title={label}
                                 >
-                                    {emoji}
+                                    <ReactionIcon emoji={emoji} size={24} />
                                 </button>
                             ))}
                         </div>
@@ -558,16 +599,17 @@ const Footer = ({
 
                         {/* REACTION ROW */}
                         <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
-                            {["👍", "❤️", "👏", "😂", "🎉", "🔥", "💡"].map((emoji) => (
+                            {REACTION_LIST.map(({ emoji, label }) => (
                                 <button
                                     key={emoji}
                                     onClick={() => {
                                         onReaction?.(emoji);
                                         setShowMobileMenu(false);
                                     }}
-                                    className="text-2xl hover:scale-125 active:scale-95 transition-transform"
+                                    className="hover:scale-125 active:scale-95 transition-transform p-1 cursor-pointer inline-flex items-center justify-center"
+                                    title={label}
                                 >
-                                    {emoji}
+                                    <ReactionIcon emoji={emoji} size={22} />
                                 </button>
                             ))}
                         </div>
@@ -581,7 +623,7 @@ const Footer = ({
                                 }}
                                 className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold text-left"
                             >
-                                <Presentation size={16} className="text-indigo-600" />
+                                <ScreenShareIcon size={16} className="text-indigo-600 shrink-0" />
                                 <span>{isLocalScreenSharing ? "Stop Presenting" : "Present Screen"}</span>
                             </button>
 

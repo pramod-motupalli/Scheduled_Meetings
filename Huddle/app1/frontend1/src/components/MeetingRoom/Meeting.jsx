@@ -28,6 +28,7 @@ const getWsBaseUrl = (backendWsUrl = "") => {
 // Subcomponents
 import Header from "./Header.jsx";
 import Footer from "./Footer.jsx";
+import ReactionIcon from "./ReactionIcon.jsx";
 import VideoStage from "./VideoStage.jsx";
 import Sidebar from "./Sidebar.jsx";
 import ScreenShareModule from "./ScreenShareModule.jsx";
@@ -1625,13 +1626,12 @@ const Meeting = () => {
                             className={`absolute top-[100%] ${r.animClass || 'animate-emoji-float'} drop-shadow-lg`}
                             style={{
                                 left: `${r.left}%`,
-                                fontSize: `${r.size}px`,
                                 animationDuration: `${r.duration}s`,
                                 animationDelay: `${r.delay}s`,
                                 ...r.extraStyle
                             }}
                         >
-                            {r.emoji}
+                            <ReactionIcon emoji={r.emoji} size={r.size} />
                         </div>
                     ))}
                 </div>

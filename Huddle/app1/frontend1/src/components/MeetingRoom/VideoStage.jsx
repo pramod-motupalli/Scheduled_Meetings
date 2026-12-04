@@ -1,7 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import {
     MicOff,
-    Hand,
     ChevronLeft,
     ChevronRight,
     Bot,
@@ -9,6 +8,33 @@ import {
     Sparkles,
     Pin,
 } from "lucide-react";
+import ReactionIcon from "./ReactionIcon";
+
+const HandRaiseIcon = ({ size = 14, className = "" }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 19 22"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={className}
+    >
+        <path
+            d="M18.002 15V7.5C18.002 6.672 17.361 6 16.522 6C16.002 6 15.002 6.3 15.002 7.5M15.002 7.5V4.5C15.002 3.672 14.361 3 13.522 3C13.015 3 12.002 3.3 12.002 4.5M15.002 7.5V10M12.002 4.5V2.5C12.002 1.672 11.361 1 10.522 1C9.68195 1 9.00195 1.672 9.00195 2.5V4.5M12.002 4.5V10M9.00195 4.5C9.00195 3.3 8.00895 3 7.50195 3C6.66195 3 6.00195 3.691 6.00195 4.52V13M9.00195 4.5V10"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            stroke="currentColor"
+        />
+        <path
+            d="M18.0018 15.0004C18.0018 19.0004 14.8678 21.0004 11.0018 21.0004C7.1358 21.0004 5.8058 20.0004 2.8058 15.0004L1.2348 12.3954C0.698802 11.5274 1.1278 10.4014 2.1158 10.0814C2.4389 9.97632 2.78647 9.97289 3.11158 10.0716C3.43669 10.1703 3.72368 10.3664 3.9338 10.6334L6.0018 13.0334"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            stroke="currentColor"
+        />
+    </svg>
+);
 
 // Sub-component for reliable live video streaming & playback
 export const ParticipantVideo = ({ isLocal, localVideoRef, stream, isVideoOn }) => {
@@ -835,7 +861,7 @@ const VideoStage = ({
                                     {/* Hand Raised Badge */}
                                     {handRaisedUsers[pinnedParticipant.realUserId] && (
                                         <div className="absolute top-3 left-3 bg-[#ff9500] text-white rounded-full px-2.5 py-1 z-20 shadow-md ring-2 ring-white/80 flex items-center gap-1.5 animate-badge-in">
-                                            <Hand size={13} strokeWidth={2.2} className="animate-hand-wave" />
+                                            <HandRaiseIcon size={13} className="animate-hand-wave" />
                                             <span className="text-[11px] font-semibold tracking-tight">Hand Raised</span>
                                         </div>
                                     )}
@@ -851,8 +877,8 @@ const VideoStage = ({
                                     {/* Active Reaction */}
                                     {activeReactions[pinnedParticipant.realUserId] && (
                                         <div className="absolute inset-0 z-[100] pointer-events-none flex justify-center w-full h-full items-center">
-                                            <span className="text-6xl drop-shadow-xl animate-emoji-float">
-                                                {activeReactions[pinnedParticipant.realUserId]}
+                                            <span className="drop-shadow-xl animate-emoji-float inline-flex">
+                                                <ReactionIcon emoji={activeReactions[pinnedParticipant.realUserId]} size={56} />
                                             </span>
                                         </div>
                                     )}
@@ -903,7 +929,7 @@ const VideoStage = ({
 
                                                 {handRaisedUsers[member.realUserId] && (
                                                     <div className="absolute top-1.5 left-1.5 bg-[#ff9500] text-white rounded-full p-1 z-20 shadow-sm ring-1 ring-white/80 animate-badge-in" title="Hand raised">
-                                                        <Hand size={10} strokeWidth={2.2} className="animate-hand-wave" />
+                                                        <HandRaiseIcon size={10} className="animate-hand-wave" />
                                                     </div>
                                                 )}
 
@@ -997,7 +1023,7 @@ const VideoStage = ({
                                         {/* HAND RAISED BADGE */}
                                         {handRaisedUsers[member.realUserId] && (
                                             <div className="absolute top-2.5 left-2.5 bg-[#ff9500] text-white rounded-full px-2.5 py-0.5 z-20 shadow-md ring-2 ring-white/80 flex items-center gap-1.5 animate-badge-in">
-                                                <Hand size={12} strokeWidth={2.2} className="animate-hand-wave" />
+                                                <HandRaiseIcon size={12} className="animate-hand-wave" />
                                                 <span className="text-[10px] font-semibold tracking-tight">Hand Raised</span>
                                             </div>
                                         )}
@@ -1006,15 +1032,13 @@ const VideoStage = ({
                                         {activeReactions[member.realUserId] && (
                                             <>
                                                 <div className="absolute inset-0 z-[100] pointer-events-none flex justify-center w-full h-full items-center">
-                                                    <span className="text-5xl drop-shadow-xl animate-emoji-float">
-                                                        {activeReactions[member.realUserId]}
+                                                    <span className="drop-shadow-xl animate-emoji-float inline-flex">
+                                                        <ReactionIcon emoji={activeReactions[member.realUserId]} size={48} />
                                                     </span>
                                                 </div>
                                                 <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-                                                    <div className="bg-[#1d1d1f]/75 backdrop-blur-md px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-md">
-                                                        <span className="text-sm">
-                                                            {activeReactions[member.realUserId]}
-                                                        </span>
+                                                    <div className="bg-[#1d1d1f]/75 backdrop-blur-md px-2.5 py-1 rounded-full flex items-center gap-1 shadow-md">
+                                                        <ReactionIcon emoji={activeReactions[member.realUserId]} size={16} />
                                                     </div>
                                                 </div>
                                             </>

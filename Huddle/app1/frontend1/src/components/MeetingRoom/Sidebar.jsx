@@ -738,7 +738,7 @@ const Sidebar = ({
 
             {/* ADD PARTICIPANTS PANEL */}
             {showAddParticipant && !showMenuPage && (
-                <div className="absolute sm:relative inset-0 sm:inset-auto z-50 sm:z-auto w-full sm:w-[20%] sm:min-w-[300px] bg-white rounded-[24px] border border-slate-200/80 p-4 flex flex-col h-full shadow-[0_4px_20px_rgba(0,0,0,0.02)] animate-slide-in-right">
+                <div className="absolute sm:relative inset-0 sm:inset-auto z-50 sm:z-auto w-full sm:w-[20%] sm:min-w-[300px] bg-white rounded-none border border-slate-200/80 p-4 flex flex-col h-full shadow-[0_4px_20px_rgba(0,0,0,0.02)] animate-slide-in-right">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-5">
                         <h2 className="text-[17px] font-bold text-slate-800 flex items-center gap-2">
