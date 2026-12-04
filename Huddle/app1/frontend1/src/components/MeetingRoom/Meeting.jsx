@@ -565,11 +565,12 @@ const Meeting = () => {
     };
 
     const addFloatingReaction = (emoji) => {
-        // Generate raindrops/particles for the effect
-        const numDrops = Math.floor(Math.random() * 20) + 40;
+        const numDrops = 28;
         const drops = Array.from({ length: numDrops }).map((_, i) => {
             let animClass;
-            let extraStyle = {};
+            let extraStyle = {
+                "--sway-x": `${(Math.random() * 28 - 14).toFixed(0)}px`,
+            };
 
             if (emoji === '😂') {
                 animClass = Math.random() > 0.5 ? 'animate-laugh-left' : 'animate-laugh-right';
@@ -601,21 +602,34 @@ const Meeting = () => {
             return {
                 id: Date.now() + Math.random() + i,
                 emoji,
-                left: Math.random() * 100, // random left position 0-100%
-                duration: 2 + Math.random() * 2.5, // 2s to 4.5s
-                delay: Math.random() * 0.5, // 0 to 0.5s delay
-                size: 20 + Math.random() * 35, // 20px to 55px
+                left: 4 + Math.random() * 92,
+                duration: 2.1 + Math.random() * 1.4,
+                delay: Math.random() * 0.35,
+                size: 22 + Math.random() * 26,
                 animClass,
                 extraStyle
             };
         });
+
+        if (emoji === '❤️') {
+            drops.push({
+                id: Date.now() + Math.random() + numDrops,
+                emoji,
+                left: 86,
+                duration: 2.6,
+                delay: 0.45,
+                size: 92,
+                animClass: 'animate-big-corner-heart',
+                extraStyle: {},
+            });
+        }
         
         setFloatingReactions(prev => [...prev, ...drops]);
         
         // Remove after the longest animation completes
         setTimeout(() => {
             setFloatingReactions(prev => prev.filter(r => !drops.some(d => d.id === r.id)));
-        }, 5000);
+        }, 4200);
     };
 
     const [isLocalScreenSharing, setIsLocalScreenSharing] = useState(false);
