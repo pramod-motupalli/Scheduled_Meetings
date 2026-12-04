@@ -396,19 +396,34 @@ const Meeting = () => {
                     type: "moderation",
                     action: "mute",
                     target_identity: targetUserId,
+                    sender_identity: userId,
                     meeting_id: meetingId,
                 })
             );
         }
 
-        try {
-            microserviceApi.post(`/api/meetings/moderate/`, {
-                meeting_id: meetingId,
-                action: "mute",
-                target_identity: targetUserId,
-            }).catch(() => {});
-        } catch {
-            // Ignore synchronous dispatch errors
+        let audioTrackSid;
+        if (lkRoomRef.current) {
+            const remoteParticipant = Array.from(lkRoomRef.current.remoteParticipants.values()).find(
+                (p) => String(p.identity) === String(targetUserId)
+            );
+            if (remoteParticipant) {
+                const audioPub = Array.from(remoteParticipant.audioTrackPublications.values())[0];
+                audioTrackSid = audioPub?.trackSid;
+            }
+        }
+
+        if (audioTrackSid) {
+            try {
+                microserviceApi.post(`/api/meetings/moderate/`, {
+                    meeting_id: meetingId,
+                    action: "mute",
+                    target_identity: targetUserId,
+                    track_sid: audioTrackSid,
+                }).catch(() => {});
+            } catch {
+                // Ignore synchronous dispatch errors
+            }
         }
 
         toast.success(`Muted ${targetName || "participant"}`);
@@ -429,11 +444,44 @@ const Meeting = () => {
                 JSON.stringify({
                     type: "moderation",
                     action: "mute_all",
+                    sender_identity: userId,
                     meeting_id: meetingId,
                 })
             );
         }
         toast.success("Muted all participants");
+    };
+
+    const handleLowerHand = (targetUserId, targetName) => {
+        if (!targetUserId) return;
+
+        setHandRaisedUsers((prev) => {
+            const next = { ...prev };
+            delete next[targetUserId];
+            return next;
+        });
+        setHandRaiseNotifications((prev) => prev.filter((n) => n.uid !== targetUserId));
+        if (handRaiseTimers.current[targetUserId]) {
+            clearTimeout(handRaiseTimers.current[targetUserId]);
+            delete handRaiseTimers.current[targetUserId];
+        }
+
+        if (
+            !(typeof targetUserId === "string" && targetUserId.startsWith("bot-")) &&
+            participantWsRef.current &&
+            participantWsRef.current.readyState === WebSocket.OPEN
+        ) {
+            participantWsRef.current.send(
+                JSON.stringify({
+                    type: "hand_raise",
+                    user_id: targetUserId,
+                    user_name: targetName || "",
+                    is_raised: false,
+                })
+            );
+        }
+
+        toast.success(`Lowered ${targetName || "participant"}'s hand`);
     };
 
     const broadcastBotCount = (targetCount) => {
@@ -690,9 +738,14 @@ const Meeting = () => {
     const toggleMicRef = useRef(null);
     const showHandRaiseGhostRef = useRef(null);
     const isMicOnRef = useRef(isMicOn);
+    const isVideoOnRef = useRef(isVideoOn);
+    const isHandRaisedRef = useRef(isHandRaised);
     useEffect(() => {
         fetchParticipantStateRef.current = fetchParticipantState;
         isMicOnRef.current = isMicOn;
+        isVideoOnRef.current = isVideoOn;
+        isHandRaisedRef.current = isHandRaised;
+        toggleMicRef.current = toggleMic;
     });
 
     useEffect(() => {
@@ -963,13 +1016,17 @@ const Meeting = () => {
                     }
 
                     if (data.event === "moderation" || data.type === "moderation") {
-                        if (data.action === "mute" && data.target_identity === userId) {
+                        if (data.action === "mute" && data.target_identity != null && String(data.target_identity) === String(userId)) {
                             toast.error("You have been muted by the host.");
                             if (isMicOnRef.current && toggleMicRef.current) {
                                 toggleMicRef.current();
                             }
                             return;
-                        } else if (data.action === "mute_all" && data.target_identity !== userId) {
+                        } else if (
+                            data.action === "mute_all" &&
+                            String(data.sender_identity) !== String(userId) &&
+                            String(data.target_identity) !== String(userId)
+                        ) {
                             toast.error("All participants have been muted by the host.");
                             if (isMicOnRef.current && toggleMicRef.current) {
                                 toggleMicRef.current();
@@ -1034,6 +1091,11 @@ const Meeting = () => {
                                 if (handRaiseTimers.current[data.user_id]) {
                                     clearTimeout(handRaiseTimers.current[data.user_id]);
                                     delete handRaiseTimers.current[data.user_id];
+                                }
+                                if (String(data.user_id) === String(userId) && isHandRaisedRef.current) {
+                                    setIsHandRaised(false);
+                                    toast("Your hand was lowered by the host.");
+                                    updateParticipantState(isMicOnRef.current, isVideoOnRef.current, false);
                                 }
                             }
                             return next;
@@ -1586,6 +1648,7 @@ const Meeting = () => {
                     onUnpin={handleUnpin}
                     isAdmin={isAdmin}
                     onMuteParticipant={handleMuteParticipant}
+                    onLowerHand={handleLowerHand}
                     layoutMode={layoutMode}
                     maxTiles={maxTiles}
                     hideNonVideo={hideNonVideo}
@@ -1611,6 +1674,8 @@ const Meeting = () => {
                     activeSpeakers={activeSpeakers}
                     isAdmin={isAdmin}
                     onMuteParticipant={handleMuteParticipant}
+                    onLowerHand={handleLowerHand}
+                    handRaisedUsers={handRaisedUsers}
                     pinnedId={pinnedId}
                     onPinParticipant={handlePinParticipant}
                     onUnpin={handleUnpin}
@@ -1628,6 +1693,7 @@ const Meeting = () => {
                     showAddParticipant={showAddParticipant}
                     setShowAddParticipant={setShowAddParticipant}
                     handRaiseMembers={handRaiseMembers}
+                    handRaisedUsers={handRaisedUsers}
                     liveParticipants={allLiveParticipants}
                     setShowParticipantsDirect={setShowParticipantsGrid}
                     meetingId={meetingId}
@@ -1639,6 +1705,7 @@ const Meeting = () => {
                     isAdmin={isAdmin}
                     onMuteParticipant={handleMuteParticipant}
                     onMuteAll={handleMuteAll}
+                    onLowerHand={handleLowerHand}
                     pinnedId={pinnedId}
                     onPinParticipant={handlePinParticipant}
                     onUnpin={handleUnpin}

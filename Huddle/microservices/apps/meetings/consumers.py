@@ -151,6 +151,25 @@ class ParticipantConsumer(AsyncJsonWebsocketConsumer):
                 }
             )
 
+        elif msg_type == "moderation":
+            action = content.get("action")
+            target_identity = content.get("target_identity")
+            sender_identity = content.get("sender_identity") or self.participant_user_id
+
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    "type": "participant_update",
+                    "data": {
+                        "type": "moderation",
+                        "event": "moderation",
+                        "action": action,
+                        "target_identity": target_identity,
+                        "sender_identity": sender_identity,
+                    },
+                },
+            )
+
     async def hand_raise_broadcast(self, event):
         """అన్ని tabs కి hand raise event + count పంపుతుంది"""
         await self.send_json({

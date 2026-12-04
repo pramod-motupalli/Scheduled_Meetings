@@ -10,6 +10,7 @@ import {
     Save,
     MicOff,
     Pin,
+    Hand,
 } from "lucide-react";
 import { microserviceApi, getSdkConfig } from "../../services/api";
 import toast from "react-hot-toast";
@@ -38,6 +39,7 @@ const Sidebar = ({
     showAddParticipant,
     setShowAddParticipant,
     handRaiseMembers = [],
+    handRaisedUsers = {},
     participantMembers = [],
     liveParticipants = [],
     userId,
@@ -49,6 +51,7 @@ const Sidebar = ({
     isAdmin = false,
     onMuteParticipant,
     onMuteAll,
+    onLowerHand,
     pinnedId,
     onPinParticipant,
     onUnpin,
@@ -463,13 +466,20 @@ const Sidebar = ({
                             </div>
                         ) : (
                             (showHandRaise
-                                ? handRaiseMembers
+                                ? Object.keys(handRaisedUsers).length > 0
+                                    ? Object.entries(handRaisedUsers).map(([uid, name]) => ({
+                                          id: uid,
+                                          name,
+                                          isSelf: String(uid) === String(userId),
+                                      }))
+                                    : handRaiseMembers
                                 : visibleParticipants
                             ).map((member, index) => {
                                 const memberName = typeof member === "string" ? member : member.name || "User";
                                 const memberId = typeof member === "string" ? `idx-${index}` : member.id;
                                 const isSelf = typeof member === "object" ? member.isSelf : member.includes("(You)");
                                 const isMemberPinned = pinnedId === memberId;
+                                const isMemberHandRaised = Boolean(handRaisedUsers?.[memberId]);
                                 const initial = memberName.replace(" (You)", "").trim().charAt(0).toUpperCase() || "U";
 
                                 return (
@@ -498,8 +508,24 @@ const Sidebar = ({
                                             </div>
                                         </div>
 
-                                        {/* PARTICIPANT ACTIONS: MUTE & PIN */}
+                                        {/* PARTICIPANT ACTIONS: LOWER HAND, MUTE & PIN */}
                                         <div className="flex items-center gap-1.5 shrink-0">
+                                            {/* Admin Lower Hand Button */}
+                                            {isAdmin && !isSelf && isMemberHandRaised && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onLowerHand?.(memberId, memberName);
+                                                    }}
+                                                    className="px-2 py-1 rounded-full bg-[#ff9500]/10 hover:bg-[#ff9500]/20 text-[#cc7700] text-[11px] font-medium tracking-[-0.12px] transition-all active:scale-95 flex items-center gap-1 cursor-pointer border border-[#ff9500]/30"
+                                                    title={`Lower ${memberName}'s hand`}
+                                                >
+                                                    <Hand size={11} className="text-[#ff9500]" />
+                                                    <span>Lower</span>
+                                                </button>
+                                            )}
+
                                             {/* Admin Mute Button */}
                                             {isAdmin && !isSelf && (
                                                 <button

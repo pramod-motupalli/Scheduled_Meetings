@@ -100,6 +100,7 @@ const VideoStage = ({
     onUnpin,
     isAdmin = false,
     onMuteParticipant,
+    onLowerHand,
     layoutMode = "auto",
     maxTiles = 8,
     hideNonVideo = false,
@@ -1053,8 +1054,8 @@ const VideoStage = ({
                                             </div>
                                         </div>
 
-                                        {/* HOVER ACTIONS: PIN & ADMIN MUTE */}
-                                        <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        {/* HOVER ACTIONS: PIN, ADMIN MUTE & LOWER HAND */}
+                                        <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                             {/* Pin Button */}
                                             <button
                                                 type="button"
@@ -1075,6 +1076,21 @@ const VideoStage = ({
                                             >
                                                 <Pin size={12} className={isPinned ? "rotate-45" : ""} />
                                             </button>
+
+                                            {/* Admin Lower Hand Button */}
+                                            {isAdmin && !member.isLocal && handRaisedUsers[member.realUserId] && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onLowerHand?.(member.realUserId, member.name);
+                                                    }}
+                                                    className="w-7 h-7 rounded-full bg-[#ff9500] hover:bg-[#e68600] text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-xs"
+                                                    title={`Lower ${member.name}'s hand`}
+                                                >
+                                                    <HandRaiseIcon size={12} />
+                                                </button>
+                                            )}
 
                                             {/* Admin Mute Button */}
                                             {isAdmin && !member.isLocal && member.micOn && (

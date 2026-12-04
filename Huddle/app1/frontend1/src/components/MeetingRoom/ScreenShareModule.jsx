@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from "react";
-import { X, MicOff, Pin, PinOff, Presentation, Users } from "lucide-react";
+import { X, MicOff, Pin, PinOff, Presentation, Users, Hand } from "lucide-react";
 import { ParticipantVideo } from "./VideoStage.jsx";
 
 // Theme generator for participant avatar circles when video is off
@@ -43,6 +43,8 @@ export const ScreenShareModule = ({
     activeSpeakers = [],
     isAdmin = false,
     onMuteParticipant,
+    onLowerHand,
+    handRaisedUsers = {},
     pinnedId,
     onPinParticipant,
     onUnpin,
@@ -379,6 +381,19 @@ export const ScreenShareModule = ({
                                             >
                                                 <Pin size={11} className={isPinned ? "rotate-45" : ""} />
                                             </button>
+
+                                            {isAdmin && !member.isLocal && handRaisedUsers?.[member.realUserId] && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        onLowerHand?.(member.realUserId, member.name)
+                                                    }
+                                                    className="w-6 h-6 rounded-full bg-[#ff9500] hover:bg-[#e68600] text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-xs"
+                                                    title={`Lower ${member.name}'s hand`}
+                                                >
+                                                    <Hand size={11} />
+                                                </button>
+                                            )}
 
                                             {isAdmin && !member.isLocal && member.micOn && (
                                                 <button
